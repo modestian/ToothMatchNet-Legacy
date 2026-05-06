@@ -1,0 +1,7 @@
+# RetrievalApp — 牙列深度图检索系统（独立运行，无需父项目）
+
+torch>=2.0.0
+torchvision>=0.15.0
+Pillow>=10.0.0
+numpy>=1.24.0
+gradio>=4.0.0

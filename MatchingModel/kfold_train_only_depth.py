@@ -595,6 +595,8 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 "optimizer_state_dict": optimizer.state_dict(),
                 "best_f1": best_f1, "backbone": args.backbone,
                 "shared": args.shared_backbone,
+                "head_hidden": tuple(args.head_hidden),
+                "head_dropout": args.head_dropout,
             }, fold_dir / "best_model.pth")
             logger.info(f"          ★ Best F1={best_f1:.4f}")
         else:
