@@ -84,35 +84,30 @@ def load_model_config(kfold_dir: Path) -> Dict:
             "shared": ckpt.get("shared", False),
             "head_hidden": head_hidden or [512, 128],
             "head_dropout": ckpt.get("head_dropout", 0.1),
+            "scale_dim": ckpt.get("scale_dim", 3),
         }
 
-    return {"backbone": "resnet50", "shared": False, "head_hidden": [512, 128], "head_dropout": 0.1}
+    return {"backbone": "resnet50", "shared": False, "head_hidden": [512, 128], "head_dropout": 0.1, "scale_dim": 6}
 
 
 def load_siamese_model(checkpoint_path: Path, config: Dict, device: torch.device) -> SiameseMatchNet:
+    ckpt = torch.load(checkpoint_path, map_location="cpu")
+
+    scale_dim = ckpt.get("scale_dim", config.get("scale_dim", 6))
+    head_hidden = ckpt.get("head_hidden", None)
+    if head_hidden is not None:
+        head_hidden = tuple(head_hidden) if not isinstance(head_hidden, tuple) else head_hidden
+    else:
+        head_hidden = tuple(config.get("head_hidden", [512, 128]))
+
     model = SiameseMatchNet(
         backbone_name=config.get("backbone", "resnet50"),
         pretrained=False,
         shared=config.get("shared", False),
-        head_hidden=tuple(config.get("head_hidden", [512, 128])),
-        head_dropout=config.get("head_dropout", 0.1),
+        head_hidden=head_hidden,
+        head_dropout=ckpt.get("head_dropout", config.get("head_dropout", 0.1)),
+        scale_dim=scale_dim,
     ).to(device)
-
-    ckpt = torch.load(checkpoint_path, map_location=device)
-
-    head_hidden = ckpt.get("head_hidden", None)
-    if head_hidden is not None:
-        head_hidden = tuple(head_hidden) if not isinstance(head_hidden, tuple) else head_hidden
-        config_head = tuple(config.get("head_hidden", [512, 128]))
-        if head_hidden != config_head:
-            print(f"  [WARN] checkpoint head_hidden={head_hidden} != config={config_head}, using checkpoint")
-            model = SiameseMatchNet(
-                backbone_name=config.get("backbone", "resnet50"),
-                pretrained=False,
-                shared=config.get("shared", False),
-                head_hidden=head_hidden,
-                head_dropout=ckpt.get("head_dropout", config.get("head_dropout", 0.1)),
-            ).to(device)
 
     model.load_state_dict(ckpt["model_state_dict"])
     model.eval()
@@ -179,6 +174,14 @@ def evaluate_model(model: SiameseMatchNet, dataloader: DataLoader, device: torch
         eden = batch["eden_img"].to(device)
         sf = batch["scale_feature"].to(device)
         labels = batch["label"]
+
+        if sf.shape[-1] != model.scale_dim:
+            if sf.shape[-1] > model.scale_dim:
+                sf = sf[:, :model.scale_dim]
+            else:
+                pad = torch.zeros(sf.shape[0], model.scale_dim - sf.shape[-1],
+                                  device=sf.device, dtype=sf.dtype)
+                sf = torch.cat([sf, pad], dim=1)
 
         logits = model(tooth, eden, sf)
         probs = torch.sigmoid(logits).cpu().numpy()
@@ -312,6 +315,7 @@ def main():
     print(f"  Shared    : {config.get('shared', False)}")
     print(f"  Head      : {config.get('head_hidden', [512, 128])}")
     print(f"  Dropout   : {config.get('head_dropout', 0.1)}")
+    print(f"  Scale Dim : {config.get('scale_dim', 6)}")
 
     data_root = Path(args.data_dir) if args.data_dir else proj_root / "MatchingData"
     split = args.split

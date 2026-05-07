@@ -60,7 +60,7 @@ from MatchingModel.utils import get_logger, save_checkpoint, build_scheduler
 # ---------------------------------------------------------------------------
 
 def load_depth_only(depth_path: Path,
-                    image_size: Tuple[int, int]) -> Tuple[torch.Tensor, float]:
+                    image_size: Tuple[int, int]) -> Tuple[torch.Tensor, float, float]:
     target_h, target_w = image_size
     img = Image.open(depth_path).convert("L")
     orig_w, orig_h = img.size
@@ -73,7 +73,8 @@ def load_depth_only(depth_path: Path,
     pad_l  = (target_w - new_w) // 2
     t      = TF.to_tensor(img)
     t      = F.pad(t, [pad_l, target_w - new_w - pad_l, pad_t, target_h - new_h - pad_t])
-    return t, scale
+    fg_ratio = float((t > 0).sum().item()) / (target_h * target_w)
+    return t, scale, fg_ratio
 
 
 class Normalize1ch:
@@ -128,7 +129,7 @@ class DepthAugmentor:
 # Dataset
 # ---------------------------------------------------------------------------
 
-SCALE_DIM = 3
+SCALE_DIM = 6
 
 
 class DepthOnlyDataset(Dataset):
@@ -182,8 +183,8 @@ class DepthOnlyDataset(Dataset):
 
     def __getitem__(self, idx):
         s = self.samples[idx]
-        tooth, ts = load_depth_only(s["tooth_depth"], self.image_size)
-        eden,  es = load_depth_only(s["eden_depth"],  self.image_size)
+        tooth, ts, tfg = load_depth_only(s["tooth_depth"], self.image_size)
+        eden,  es, efg = load_depth_only(s["eden_depth"],  self.image_size)
         if self.tooth_aug:  tooth = self.tooth_aug(tooth)
         if self.eden_aug:   eden  = self.eden_aug(eden)
         if self.normalizer:
@@ -194,6 +195,9 @@ class DepthOnlyDataset(Dataset):
             float(np.log(max(ts, eps))),
             float(np.log(max(es, eps))),
             float(np.log(ts / max(es, eps))),
+            float(np.log(max(tfg, eps))),
+            float(np.log(max(efg, eps))),
+            float(np.log(max(tfg, eps) / max(efg, eps))),
         ], dtype=torch.float32)
         return {
             "tooth_img":     tooth,
@@ -266,6 +270,7 @@ class SiameseMatchNet(nn.Module):
                  scale_dim: int = SCALE_DIM):
         super().__init__()
         self.shared = shared
+        self.scale_dim = scale_dim
 
         self.tooth_bb, feat_dim = _make_backbone(backbone_name, pretrained)
         if shared:
@@ -308,7 +313,7 @@ class SiameseMatchNet(nn.Module):
         x    = torch.cat([ft, fe, diff, prod], dim=1)   # [B, 4*feat_dim]
 
         if scale_feat is None:
-            scale_feat = torch.zeros(x.shape[0], SCALE_DIM,
+            scale_feat = torch.zeros(x.shape[0], self.scale_dim,
                                      device=x.device, dtype=x.dtype)
         x = torch.cat([x, scale_feat], dim=1)            # [B, 4*feat_dim + scale_dim]
         return self.head(x).squeeze(-1)                  # [B]
@@ -597,6 +602,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 "shared": args.shared_backbone,
                 "head_hidden": tuple(args.head_hidden),
                 "head_dropout": args.head_dropout,
+                "scale_dim": model.scale_dim,
             }, fold_dir / "best_model.pth")
             logger.info(f"          ★ Best F1={best_f1:.4f}")
         else:

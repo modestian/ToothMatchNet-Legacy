@@ -79,6 +79,21 @@ python test_kfold_siamese.py \
 - TP/FP/TN/FN 混淆矩阵
 - Prob 均值和标准差
 
+## Scale Feature 说明
+
+模型使用 6 维 `scale_feature` 编码大小信息：
+
+| 维度 | 特征 | 含义 |
+|------|------|------|
+| 0 | log(tooth_scale) | tooth 图片缩放比例 |
+| 1 | log(eden_scale) | eden 图片缩放比例 |
+| 2 | log(tooth_scale / eden_scale) | 两者缩放比例之比 |
+| 3 | log(tooth_fg_ratio) | tooth 前景像素占比（反映牙弓物理大小） |
+| 4 | log(eden_fg_ratio) | eden 前景像素占比（反映牙颌物理大小） |
+| 5 | log(tooth_fg_ratio / eden_fg_ratio) | 前景大小之比 |
+
+**前景像素占比（fg_ratio）**：深度图中非零像素占总像素的比例，直接反映物体在画面中的占比，是绝对物理大小的有效代理特征。
+
 ## 数据目录结构
 
 ```
@@ -97,8 +112,17 @@ MatchingData/
 
 `labels.csv` 需包含 `sample_id`, `label`, `split` 列
 
+## 向后兼容性
+
+| checkpoint 版本 | scale_dim | 兼容方式 |
+|----------------|-----------|---------|
+| 旧版（无 scale_dim 字段） | 3 | 自动回退，截断 fg 特征 |
+| 新版（有 scale_dim=6） | 6 | 完整使用所有特征 |
+
+旧 checkpoint 仍可测试，但只使用前 3 维特征（缩放比例），不使用前景占比。
+
 ## 注意事项
 
 1. Ensemble 模式对所有 fold 的预测概率取平均，通常比单 fold 效果更好
-2. `--data-dir` 现在指向数据根目录（如 MatchingData），而非子目录（如 MatchingData/test）
-3. 训练脚本已更新，checkpoint 会保存 `head_hidden` 和 `head_dropout`，旧 checkpoint 仍可兼容（自动回退默认值）
+2. `--data-dir` 指向数据根目录（如 MatchingData），而非子目录
+3. 新训练的模型（scale_dim=6）包含前景占比特征，需要重新训练才能使用
