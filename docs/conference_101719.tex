@@ -1,0 +1,615 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Deep Dentate--Edentulous Matching from Metric Depth Maps with a Geometry-based Verification Protocol}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Aochu ZHANG}
+\IEEEauthorblockA{\textit{School of Software} \\
+\textit{Sichuan University}\\
+Chengdu, China \\
+acworld2004@163.com}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Pengfei LI}
+\IEEEauthorblockA{\textit{School of Software} \\
+\textit{Sichuan University}\\
+Chengdu, China \\
+m15555292520@163.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Accurate correspondence between dentate arches and edentulous jaws is essential in digital prosthodontics and complete denture reconstruction. However, current clinical workflows mainly rely on manual experience, which is time-consuming, subjective, and difficult to standardize. Existing deep learning methods in dental imaging primarily focus on tooth segmentation or classification, while cross-structure matching between dentate and edentulous anatomical structures remains underexplored.
+
+In this paper, we propose a deep matching framework with a geometry-based verification protocol for dentate-edentulous correspondence. First, a pretrained ToothGroupNet model is employed to segment dental structures from 3D oral models. Dentate and edentulous models are oriented relative to their occlusal planes and projected into orthographic depth maps while preserving absolute anatomical scale information. Based on these depth projections, a Siamese matching network is designed to predict pairwise geometric compatibility.
+
+To assess the geometric plausibility of network predictions, we further define a post-hoc verification protocol. Manually annotated structural cues---including dental arch curves, residual ridge crest curves, anatomical midlines, and anterior reference lines---establish a metric comparison frame. Midlines and anterior reference lines are used only for rigid alignment, whereas the red anatomical curves provide the principal evidence for quantitative consistency analysis. The annotations neither train nor condition the deep matching network.
+
+In stratified five-fold cross-validation on 718 usable constructed pairs, the selected independent-branch Siamese model without an explicit scale-feature vector achieved a mean F1 score of $0.7107 \pm 0.0218$ and mean specificity of $0.6031$. This exceeded the early-fusion classifier ($0.6850$ F1) and the shared-branch Siamese baseline ($0.6429$ F1). Adding an explicit scale-feature vector reduced F1 to $0.6889$, while normalizing tooth-arch size reduced it to $0.6629$. The resulting framework reports both prediction performance and interpretable geometric agreement, enabling disagreement cases to be identified for subsequent review.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Digital Dentistry, Dental Image Analysis, Geometry-aware Matching, Siamese Network, Orthographic Projection, Dental Arch Correspondence, Occlusal Plane Alignment, Medical Image Matching
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Digital dentistry and computer-aided prosthodontics have rapidly advanced with the development of three-dimensional (3D) oral scanning, cone-beam computed tomography (CBCT), and deep learning techniques. In complete denture restoration and edentulous jaw rehabilitation, establishing accurate correspondence between dentate arches and edentulous anatomical structures is a critical step for prosthesis design, occlusal reconstruction, and clinical diagnosis. However, in current clinical workflows, such correspondence is still largely determined by manual experience and visual assessment from clinicians, resulting in high subjectivity, limited reproducibility, and significant dependence on professional expertise.
+
+Recent studies in dental artificial intelligence have mainly focused on tooth segmentation, dental disease detection, and anatomical classification. Deep learning frameworks such as ToothNet and ToothGroupNet have achieved promising performance in tooth instance segmentation and 3D dental surface analysis. Nevertheless, existing methods rarely address the problem of cross-structure matching between dentate and edentulous oral anatomies. Compared with conventional medical image classification tasks, dentate-edentulous matching is considerably more challenging due to substantial anatomical differences, missing tooth structures, geometric variability, and the absence of explicit point-wise correspondence.
+
+Another important limitation of existing image-based matching methods is the loss of clinically meaningful geometric information. Most deep learning pipelines resize or normalize images into scale-invariant representations, which is suitable for general visual recognition but unsuitable for prosthodontic applications. In clinical dental restoration, absolute anatomical scale, dental arch width, midline alignment, and incisal positional relationships are critical geometric cues for evaluating compatibility between dentate and edentulous structures. Ignoring these geometric priors may reduce both interpretability and clinical reliability.
+
+To address these challenges, we propose a deep matching framework with a geometry-based verification protocol for dentate-edentulous correspondence. First, a pretrained ToothGroupNet model is employed to segment dental structures from 3D oral models. Both dentate and edentulous models are aligned into a unified coordinate system based on the occlusal plane and projected into orthographic depth maps while preserving absolute anatomical scale information. Unlike conventional perspective projection or normalized image resizing, the proposed projection strategy maintains real-world geometric proportions across samples. Based on the generated depth projections, a Siamese deep matching network is designed to predict whether a dentate-edentulous pair is compatible under the experimental pair-construction protocol.
+
+Beyond matching accuracy, interpretability is important for medically motivated applications. To this end, we introduce a geometry-based verification module that operates independently of the network training process. Manually annotated structural cues, including dental arch curves, residual ridge crest curves, anatomical midlines, and anterior reference lines, are employed after inference to construct a metric comparison frame. Midlines and anterior reference lines determine rigid alignment, whereas the red structural curves provide the principal measurements for post-hoc verification. Thus, this module assesses geometric consistency without modifying the matching network or independently claiming clinical correctness.
+
+The main contributions of this work are summarized as follows:
+
+\begin{itemize}
+\item We formulate dentate-edentulous correspondence as a clinically grounded cross-structure matching problem, where a deep Siamese network learns to approximate prosthodontic compatibility rules from absolute-scale depth projections.
+
+\item We introduce a plane-aligned orthographic projection strategy that preserves absolute anatomical scale information and establishes a consistent geometric reference system for dental analysis.
+
+\item We define an independent geometry-based verification protocol that utilizes clinically interpretable geometric priors for post-hoc structural-consistency analysis of matching results.
+
+\item We evaluate branch sharing, feature fusion, explicit scale-feature injection, and tooth-scale normalization through controlled five-fold comparisons; the no-explicit-scale independent-branch configuration obtains the highest mean F1 among the evaluated settings.
+\end{itemize}
+
+\section{Related Work}
+\subsection{Deep Learning in Dental Segmentation and Analysis}
+
+Deep learning has achieved substantial progress in dental image analysis over the past decade. Early work by Cui et al. \cite{cui2019toothnet} proposed ToothNet, the first deep learning solution for automatic tooth instance segmentation and identification from cone-beam CT (CBCT) images, using a two-stage network with edge-map extraction and 3D region proposal networks. Subsequent studies have introduced various advanced architectures to improve segmentation accuracy, including CTA U-Net with swin-transformer blocks \cite{chen2023ctaunet}, DHU-Net with dual-hierarchy feature fusion \cite{kim2023dhunet}, and TSD-Net with multi-scale dilated convolution \cite{dou2022tsdnet}. More recently, Lim et al. \cite{lim2022toothgroupnet} developed ToothGroupNetwork for 3D dental surface segmentation, which has been widely adopted as a robust pre-trained backbone for downstream dental applications. Despite these advances, existing methods primarily focus on tooth segmentation, caries detection, and anatomical classification within a single oral structure. Cross-structure analysis between dentate and edentulous anatomies remains largely unexplored in the deep learning literature.
+
+\subsection{Medical Image Matching and Cross-Modal Correspondence}
+
+Medical image matching has traditionally focused on intra- and cross-modal registration, such as MRI--ultrasound (US) alignment and CT--MRI fusion. Recent approaches have leveraged Siamese convolutional neural networks to jointly learn anatomical keypoint locations and descriptors, enabling robust correspondence estimation under intensity and geometric variations \cite{mrus2026}. Diffusion-guided feature extraction has also been explored as a semantic similarity measure for deformable matching across modalities \cite{mrus2026}. Furthermore, foundational matching models based on transformer architectures have demonstrated impressive modality-invariant correspondence across diverse clinical imaging pairs \cite{mrus2026}. Nevertheless, these methods are predominantly designed for aligning different imaging modalities of the same anatomy or establishing point-wise correspondence within the same patient. They do not address the problem of cross-structure compatibility matching---i.e., determining whether two distinct anatomical structures (a dentate arch and an edentulous jaw) are clinically compatible for prosthetic rehabilitation.
+
+\subsection{Siamese Networks for Visual Matching}
+
+Siamese networks and metric learning have become standard paradigms for visual matching tasks, including image retrieval, person re-identification, and cross-view geo-localization. In cross-view image matching, Siamese architectures with feature enhancement and polar transformation have shown strong performance in establishing spatial correspondence between ground and aerial imagery \cite{crossview2023}. In the medical domain, contrastive Siamese frameworks have been applied to learn dense correspondences between 2D anatomical slices and to match 2D keypoints between preoperative MRI and intraoperative ultrasound \cite{mrus2026}. These studies demonstrate the effectiveness of Siamese networks in learning similarity metrics for paired inputs. However, their application in dental prosthodontics has been limited, particularly for matching tasks involving substantial anatomical differences and missing structures, such as dentate-to-edentulous correspondence.
+
+\subsection{Explainable Medical AI}
+
+The deployment of deep learning in clinical practice demands not only high accuracy but also reliability and interpretability. While existing explainable AI (XAI) techniques in medical imaging predominantly rely on post-hoc visualization of feature activations, saliency maps, or attention weights, these methods often lack clinically meaningful geometric interpretations. In dental restoration, clinicians require explanations grounded in anatomical geometry---such as midline alignment, arch curve consistency, and occlusal plane relationships---to trust automated predictions. Post-hoc geometric verification, which assesses whether a network prediction conforms to established clinical structural principles without interfering with the training process, represents an underexplored yet critical direction for explainable medical AI. The integration of independent geometric validation modules can bridge the gap between black-box deep matching and clinical decision-making.
+
+\subsection{Digital Workflows and Geometric Verification in Prosthodontics}
+
+Digital dentistry has fundamentally transformed prosthodontic workflows, enabling complete digitalization from impression taking to final denture fabrication \cite{digitalworkflow2025}. Modern CAD/CAM protocols support virtual articulation, digital teeth setup, and functional occlusal evaluation based on intraoral scanning data \cite{denturecase2025, singledenture2024}. In these workflows, geometric references---including the occlusal plane, facial midline, dental arch curve, and incisal edge position---serve as essential clinical landmarks for prosthesis design and occlusal validation \cite{denturecase2025}. However, the establishment of these geometric relationships and the evaluation of dentate-edentulous compatibility still rely heavily on manual clinician experience and subjective visual assessment \cite{digitalworkflow2025}. There remains a significant gap in automated, quantitative geometric verification frameworks that can independently validate the clinical reliability of AI-generated matching results within digital prosthodontic pipelines.
+
+\subsection{Summary and Positioning}
+
+In contrast to the aforementioned lines of research, this work addresses the underexplored problem of dentate-edentulous cross-structure matching. We propose a deep Siamese matching framework operating on plane-aligned orthographic depth projections, coupled with an independent geometry-based verification protocol. Our approach differs from existing dental AI systems in that (i) we explicitly preserve absolute anatomical scale rather than using scale-invariant representations, and (ii) our geometric verification operates entirely in a post-hoc manner and is designed to provide anatomical interpretation without modifying or guiding the deep network training process.
+
+\section{Method}
+\subsection{Overall Framework}
+
+As illustrated in Figure~\ref{fig:framework}, the proposed framework comprises two independent pipelines operating on the same input 3D oral models (dentate and edentulous).
+
+\textbf{Deep Matching Pipeline (Left).} 
+Given a pair of 3D oral scans, dental structures are first segmented using a pretrained ToothGroupNet model (Sec.~\ref{sec:segmentation}). 
+Both models are then aligned to a unified occlusal-plane-based coordinate system (Sec.~\ref{sec:alignment}) and projected into orthographic depth maps with absolute anatomical scale preserved (Sec.~\ref{sec:projection}). 
+Finally, a Siamese matching network predicts whether the dentate-edentulous pair is clinically compatible (Sec.~\ref{sec:siamese}).
+
+\textbf{Geometry Verification Protocol (Right).} 
+In parallel, manually annotated geometric reference cues---red curves (dental arch / residual ridge crest), blue midlines, and green tangent lines---are employed to construct a unified clinical geometric reference system (Sec.~\ref{sec:verification}). 
+This module performs post-hoc geometric consistency analysis and reliability assessment on the network predictions without interfering with the matching network.
+
+\textbf{Critical Design Principle.} 
+The geometric annotations are \emph{exclusively} used for post-hoc reliability verification. 
+They \emph{never} participate in the training or inference of the deep matching network, ensuring that the verification remains objective and independent.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.98\linewidth]{framework.png}}
+\caption{The proposed framework consists of two independent pipelines: 
+    (Left) Deep Matching Network for dentate-edentulous correspondence prediction; 
+    (Right) Geometry-based Verification Protocol for post-hoc anatomical interpretation. 
+    The geometric cues are strictly isolated from the deep network to ensure objective verification.}
+    \label{fig:framework}
+\end{figure}
+
+% -----------------------------------------------------------------------------
+
+\subsection{Tooth Segmentation}
+\label{sec:segmentation}
+
+The input to our framework is a pair of 3D oral models: a dentate arch $\mathcal{M}_d$ and an edentulous jaw $\mathcal{M}_e$, represented as triangular meshes with vertex set $V$ and face set $F$. 
+Accurate identification of individual tooth instances from the dentate model is a prerequisite for subsequent occlusal plane estimation and geometric alignment.
+
+For dental structure segmentation, we employ the publicly available ToothGroupNet model \cite{lim2022toothgroupnet}, a state-of-the-art deep learning framework designed for 3D dental mesh instance segmentation. 
+Given the dentate mesh $\mathcal{M}_d$, ToothGroupNet performs per-vertex semantic and instance classification through a hierarchical graph convolutional network, yielding a set of individually segmented tooth meshes $\{T_i\}_{i=1}^{n}$ along with the remaining gingival tissue. 
+The model is used in an off-the-shelf manner with its publicly released pre-trained weights; no fine-tuning or retraining is performed on our dental dataset.
+
+The segmentation results provide anatomically accurate tooth boundaries and centroids, which are subsequently utilized to compute the occlusal plane and establish the canonical coordinate system described in Sec.~\ref{sec:alignment}. 
+For the edentulous jaw $\mathcal{M}_e$, tooth segmentation is naturally unnecessary; the original gingival and residual ridge mesh is preserved and proceeds directly to the alignment stage.
+
+\begin{figure}[t]
+    \centering
+    % 左图
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig2a_original_mesh.png}
+        \small (a) Original scanned mesh.
+    \end{minipage}%
+    \hfill
+    % 右图
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig2b_segmented_mesh.png}
+        \small (b) ToothGroupNet segmentation result. Different colors indicate individual tooth instances.
+    \end{minipage}
+    
+    \vspace{0.3em}
+    \caption{Tooth segmentation via the pretrained ToothGroupNet model. (a) Raw dentate mesh obtained from intra-oral scanning. (b) Instance segmentation result visualized in MeshLab, where each tooth is assigned a distinct color for subsequent occlusal plane computation.}
+    \label{fig:segmentation}
+\end{figure}
+
+
+% -----------------------------------------------------------------------------
+
+\subsection{Occlusal Plane Alignment}
+\label{sec:alignment}
+
+To reduce arbitrary scan pose while retaining anatomical size, an occlusal
+projection plane is established for each 3D model in the annotation and
+rendering workflow.  Let $\mathcal{P}_{occ}$ be the fitted plane, with unit
+normal $\mathbf{z}_{w}$.  Two ordered anterior--posterior reference points
+$\mathbf{p}_{a}$ and $\mathbf{p}_{p}$ are marked on the model.  Their
+direction is projected onto $\mathcal{P}_{occ}$ to determine the in-plane
+orientation:
+\begin{equation}
+\mathbf{y}_{w} =
+\frac{(\mathbf{p}_{p}-\mathbf{p}_{a}) -
+\langle \mathbf{p}_{p}-\mathbf{p}_{a},\mathbf{z}_{w}\rangle\mathbf{z}_{w}}
+{\left\|(\mathbf{p}_{p}-\mathbf{p}_{a}) -
+\langle \mathbf{p}_{p}-\mathbf{p}_{a},\mathbf{z}_{w}\rangle\mathbf{z}_{w}\right\|},
+\quad
+\mathbf{x}_{w} = \mathbf{y}_{w} \times \mathbf{z}_{w}.
+\end{equation}
+The resulting rotation establishes a consistent viewing direction for
+orthographic projection:
+\begin{equation}
+\mathbf{v}' = \mathbf{R}_{w}(\mathbf{v} - \mathbf{c}), \qquad
+\mathbf{R}_{w}=[\mathbf{x}_{w},\mathbf{y}_{w},\mathbf{z}_{w}]^{\top},
+\end{equation}
+where $\mathbf{c}$ denotes the mesh center used by the renderer.  The
+transformation is rigid; no anatomy-dependent enlargement or normalization is
+applied.  For the independent verification analysis in
+Sec.~\ref{sec:verification}, the subsequently annotated midline and anterior
+reference line provide the common two-dimensional comparison frame.
+
+% -----------------------------------------------------------------------------
+
+\subsection{Orthographic Depth Projection}
+\label{sec:projection}
+
+Following alignment, the 3D meshes are projected into 2D depth maps. 
+Unlike conventional perspective rendering or image resizing pipelines that discard real-world proportions, we employ an orthographic projection strategy that explicitly preserves absolute anatomical scale.
+
+\vspace{0.5em}
+\noindent\textbf{Orthographic projection with metric preservation.} 
+For a transformed vertex $\mathbf{v}' = (x', y', z')^{\top}$ in the canonical frame, orthographic projection onto the $XY$ plane (perpendicular to the occlusal normal $\mathbf{z}_{w}$) yields 2D metric coordinates
+\begin{equation}
+u = \langle \mathbf{v}', \mathbf{x}_{w} \rangle, \quad
+v = \langle \mathbf{v}', \mathbf{y}_{w} \rangle, \quad
+z_{\text{depth}} = \langle \mathbf{v}', \mathbf{z}_{w} \rangle.
+\end{equation}
+To maintain a fixed physical-to-pixel ratio, we apply a uniform scale factor $s = 20\,\text{pixels/mm}$, mapping metric coordinates to image coordinates without any sample-dependent resizing:
+\begin{equation}
+\tilde{u} = s \cdot u, \quad \tilde{v} = s \cdot v.
+\end{equation}
+Consequently, a physical distance of $1\,\text{mm}$ in the oral cavity always corresponds to exactly 20 pixels in the depth map, regardless of model size or scanning device.
+
+\vspace{0.5em}
+\noindent\textbf{Fixed metric field of view.}
+The exported orthographic visualizations use a fixed resolution of
+$1920\times1920$ pixels and a fixed physical-to-pixel ratio of
+$20\,\text{pixels/mm}$.  Thus, the square field of view has physical side
+length
+\begin{equation}
+L_{\text{fov}} = \frac{1920}{20} = 96\,\text{mm}.
+\end{equation}
+Each model is centered in its rendering window while retaining this common
+metric calibration.  Consequently, physically larger structures occupy more
+pixels than smaller structures.  The post-hoc verification step performs only
+rigid two-dimensional alignment from annotated reference lines and does not
+rescale either projection.
+
+\vspace{0.5em}
+\noindent\textbf{Depth representation.}
+The projected surface depth is stored in the orthographic image plane and used
+as the single-channel network input.  Image loading preserves aspect ratio
+through uniform resizing followed by zero padding.  Therefore, the spatial
+proportions encoded in the exported projection remain available to the
+matching network, and the effect of explicitly providing additional scale
+features can be examined separately in the ablation study.
+
+\begin{figure}[t]
+    \centering
+    % 左图
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig4a_tooth_depth.png}
+        \small (a) Dentate arch depth map ($1920\times1920$ pixels, $1\,\text{mm}=20\,\text{px}$).
+    \end{minipage}%
+    \hfill
+    % 右图
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig4b_eden_depth.png}
+        \small (b) Corresponding edentulous jaw depth map with the same metric scale.
+    \end{minipage}
+    
+    \vspace{0.3em}
+    \caption{Orthographic depth projections with absolute anatomical scale preserved. (a) Dentate depth map. (b) Edentulous depth map exported at the same physical-to-pixel ratio.}
+    \label{fig:depthmaps}
+\end{figure}
+
+%-------------------------------------------------------------------------------------
+
+\subsection{Siamese Matching Network}
+\label{sec:siamese}
+
+Given a pair of orthographic depth maps $(I_t, I_e)$ generated in Sec.~\ref{sec:projection}, where $I_t$ and $I_e$ correspond to the dentate arch and the edentulous jaw respectively, the matching network predicts a clinical compatibility score $s \in [0,1]$. 
+A score $s > 0.5$ indicates a compatible pair under the experimental pair-construction protocol, whereas $s \le 0.5$ indicates a non-compatible pair.  Because the public-data experiment does not provide a patient-disjoint identity-verification setting, this score is interpreted as geometric compatibility rather than patient identification.
+
+\vspace{0.5em}
+\noindent\textbf{Training supervision.} 
+The training labels $y_i \in \{0,1\}$ denote compatible and non-compatible pairs constructed from public dentate and edentulous 3D models.  Manual geometric annotation is conducted separately for the verification analysis and is not used to generate neural-network input channels, loss terms, or training labels.  This separation makes the geometric measurements an independent post-hoc explanation of network decisions.
+
+\vspace{0.5em}
+\noindent\textbf{Architecture.} 
+We adopt a dual-branch Siamese architecture with \emph{independent} convolutional backbones for the two anatomical domains. 
+Empirically, we found that sharing weights between the dentate and edentulous branches imposes an undesirable inductive bias: the dentate depth map exhibits a fixed U-shaped orientation (opening toward the posterior), whereas the edentulous jaw may appear in arbitrary rotations. 
+Independent backbones allow each branch to specialize to its domain-specific appearance while learning a common embedding space for cross-structure comparison.
+
+Formally, let $\phi_t(\cdot; \theta_t)$ and $\phi_e(\cdot; \theta_e)$ denote the dentate and edentulous backbones (ResNet-50 by default). 
+Global average pooling (GAP) collapses the spatial feature maps into compact vectors:
+\begin{equation}
+\mathbf{f}_t = \text{GAP}\bigl(\phi_t(I_t; \theta_t)\bigr), \quad
+\mathbf{f}_e = \text{GAP}\bigl(\phi_e(I_e; \theta_e)\bigr),
+\end{equation}
+where $\mathbf{f}_t, \mathbf{f}_e \in \mathbb{R}^d$ and $d=2048$ for ResNet-50.
+
+To explicitly encode similarity and dissimilarity cues, we fuse the branch features via concatenation of the original vectors, their absolute difference, and their element-wise product:
+\begin{equation}
+\mathbf{g} = \bigl[\,\mathbf{f}_t;\; \mathbf{f}_e;\; |\mathbf{f}_t - \mathbf{f}_e|;\; \mathbf{f}_t \odot \mathbf{f}_e\,\bigr] \in \mathbb{R}^{4d}.
+\end{equation}
+The fused representation $\mathbf{g}$ is fed into a two-layer MLP head $\psi(\cdot; \theta_h)$ with hidden dimensions $[512, 128]$ and dropout $0.1$, producing a logit that is squashed by the sigmoid function:
+\begin{equation}
+s = \sigma\bigl(\psi(\mathbf{g}; \theta_h)\bigr).
+\end{equation}
+The selected model uses only the depth-map-derived representation
+$\mathbf{g}$; no separately computed scale-feature vector is appended to the
+classification head.  The contribution of such an explicit vector is tested
+as an ablation in Sec.~\ref{sec:ablation}.
+
+\vspace{0.5em}
+\noindent\textbf{Loss function.} 
+Because positive and negative pairs are imbalanced, training uses a weighted
+combination of label-smoothed binary cross entropy and focal loss:
+\begin{equation}
+\mathcal{L} = 0.5\,\mathcal{L}_{\mathrm{BCE}}^{\mathrm{LS}}
+ + 0.5\,\mathcal{L}_{\mathrm{focal}},
+\end{equation}
+where $\mathcal{L}_{\mathrm{BCE}}^{\mathrm{LS}}$ uses label smoothing
+$\epsilon=0.05$, and $\mathcal{L}_{\mathrm{focal}}$ uses
+$\alpha=0.5$ and $\gamma=2.0$.  This formulation retains stable gradients
+while emphasizing difficult samples.
+
+\vspace{0.5em}
+\noindent\textbf{Training strategy.} 
+The network is trained under 5-fold cross-validation to ensure robust evaluation given limited clinical data. 
+In each fold, we use the AdamW optimizer with decoupled learning rates: the MLP head and fusion layers are optimized at $3\times10^{-4}$, while the backbone parameters are updated at $3\times10^{-5}$ (i.e., $0.1\times$ the head learning rate) to preserve pretrained low-level visual features. 
+The learning rate schedule consists of a 5-epoch linear warmup followed by cosine annealing. 
+Training early-stops when the validation F1 score does not improve for 30 consecutive epochs. 
+The batch size is set to 16, the maximum number of epochs per fold is 100, and all reported runs use random seed 42. The checkpoint attaining the highest validation F1 within each fold is used for the fold-level result.
+
+\vspace{0.5em}
+\noindent\textbf{Anatomy-aware data augmentation.} 
+Data augmentation is tailored to the anatomical characteristics of each branch. 
+For the dentate branch, horizontal flipping is applied with probability $0.5$ (exploiting arch symmetry), whereas vertical flipping is prohibited to preserve the fixed U-shaped orientation. 
+Small rotations ($\pm 10^{\circ}$) and scale jittering ($\pm 15\%$) simulate minor pose and size variations. 
+For the edentulous branch, full $360^{\circ}$ rotation augmentation is permitted because the edentulous jaw lacks directional landmarks, and both horizontal and vertical flips are allowed. 
+Identical photometric jittering (brightness and contrast up to $20\%$) is applied to both branches to improve robustness to scanning inconsistencies.
+
+%-------------------------------------
+
+\subsection{Geometry-based Reliability Verification}
+\label{sec:verification}
+
+The verification module is designed as a post-hoc geometric consistency
+analysis rather than an additional classifier.  It uses marked orthographic
+visualizations exported at the same metric scale as described in
+Sec.~\ref{sec:projection}.  For the dentate projection, the annotated red
+curve represents the dental arch, the blue line represents the anatomical
+midline, and the green line represents the anterior incisal tangent.  For the
+edentulous projection, the red curve represents the residual ridge crest, the
+blue line represents the midline, and the green line is an anterior reference
+line indicating the probable incisive papilla region.
+
+\vspace{0.5em}
+\noindent\textbf{Rigid reference alignment.}
+Let $\ell_b$ denote the blue midline and $\ell_g$ the green anterior reference
+line.  Their intersection defines an origin $\mathbf{o}_{2D}$ and the
+midline direction defines a unit axis $\mathbf{e}_y$.  A perpendicular unit
+axis $\mathbf{e}_x$ completes the two-dimensional reference frame.  Each
+annotated point $\mathbf{q}$ is converted to metric coordinates by
+\begin{equation}
+\widehat{\mathbf{q}} =
+\frac{1}{s}
+\begin{bmatrix}
+(\mathbf{q}-\mathbf{o}_{2D})^{\top}\mathbf{e}_x \\
+(\mathbf{q}-\mathbf{o}_{2D})^{\top}\mathbf{e}_y
+\end{bmatrix},
+\qquad s=20\,\text{pixels/mm}.
+\end{equation}
+This operation uses rotation and translation only.  In particular, no
+isotropic or non-rigid scaling is allowed, so an observed arch-width
+difference remains a measurable anatomical discrepancy.
+
+\vspace{0.5em}
+\noindent\textbf{Curve-based consistency measurements.}
+Because the midline and green reference line define the alignment itself,
+their residual alignment errors are not used as evidence of compatibility.
+Instead, quantitative verification is based primarily on the two red curves.
+Given the aligned dentate curve $C_t$ and residual ridge crest curve $C_e$, we
+measure the symmetric Chamfer distance
+\begin{equation}
+d_{\mathrm{CD}} = \frac{1}{2}\bigl(d(C_t,C_e)+d(C_e,C_t)\bigr),
+\end{equation}
+where
+\begin{equation}
+d(A,B)=\frac{1}{|A|}\sum_{\mathbf{a}\in A}
+\min_{\mathbf{b}\in B}\|\mathbf{a}-\mathbf{b}\|_2,
+\end{equation}
+and the $95$th-percentile Hausdorff distance $d_{\mathrm{HD95}}$ to reduce
+sensitivity to isolated annotation outliers.  We additionally compute arch
+width difference, arch depth difference, and apex offset in millimeters.
+These measurements are interpretable because the projection scale is fixed
+and is not optimized during verification.
+
+\vspace{0.5em}
+\noindent\textbf{Reliability analysis.}
+For evaluated pairs, geometric measurements are compared among true-positive,
+true-negative, false-positive, and false-negative network outcomes.  A high
+network probability accompanied by large red-curve discrepancy is considered
+a model--geometry disagreement case for review, rather than automatic
+evidence of correctness.  The analysis reports the distributions of the
+metric errors and their Spearman correlation with network probabilities.
+Repeated annotation on a subset of samples is used to estimate annotation
+repeatability before interpreting small between-group differences.
+
+\section{Experiments}
+
+\subsection{Dataset and Experimental Setup}
+
+The dentate and edentulous meshes used in this study are obtained from public
+3D dental-model resources \cite{lim2022toothgroupnet,ncmi2023}, from which
+compatible and non-compatible pairs are constructed for supervised learning.
+The available experimental manifest does not define a patient-disjoint cohort.
+Consequently, the experiments are evaluated as pair-level geometric
+compatibility classification, and not as subject identity verification or
+external clinical validation.
+
+The experiment archive dated 27 May 2026 records evaluation on the
+\texttt{train} portion of the pair manifest. After excluding three entries
+whose required depth projections were missing, 718 pairs remain: 340
+compatible and 378 non-compatible pairs (47.4\% positive). Stratified
+five-fold cross-validation with shuffling and seed 42 yields folds with
+574/144 training/validation pairs in the first three folds and 575/143 in
+the last two folds. Validation images are evaluated without augmentation.
+The available public-data experiment does not constitute a patient-disjoint
+or external clinical test cohort.
+
+The selected model uses depth-only inputs resized to $224\times224$, two
+independent pretrained ResNet-50 branches, four-way feature fusion
+$[\mathbf{f}_t;\mathbf{f}_e;|\mathbf{f}_t-\mathbf{f}_e|;
+\mathbf{f}_t\odot\mathbf{f}_e]$, and a two-layer MLP head ([512, 128]) with
+dropout 0.1. Training uses AdamW ($3\times10^{-4}$ for the head and
+$3\times10^{-5}$ for the backbones), weight decay $10^{-2}$, batch size 16,
+five warmup epochs followed by cosine decay, and the combined BCE--focal
+loss described in Sec.~\ref{sec:siamese}. The decision threshold is 0.5.
+Tables~\ref{tab:baseline} and~\ref{tab:ablation} average metrics at the
+validation-F1-selected checkpoint of each fold. All architectural baselines
+use the same data split and do not append an explicit scale-feature vector.
+
+%-----------------------------------------------------------------
+\subsection{Baseline Comparison}
+\label{sec:baseline}
+
+To examine the effect of the matching architecture, we compare three variants
+on the dentate-edentulous compatibility task:
+
+\begin{itemize}
+    \item \textbf{ConcatClassifier:} A single-branch baseline that directly 
+    concatenates the two depth maps along the channel dimension ($1+1=2$ channels) 
+    and feeds them into a single ResNet-50 backbone followed by an MLP classifier. 
+    This represents the simplest ``early fusion'' approach without explicit 
+    cross-image feature comparison.
+    
+    \item \textbf{SharedSiamese:} A Siamese network with \emph{shared} backbone 
+    weights for both branches. The two depth maps are processed by the same 
+    ResNet-50, and the resulting features are fused via concatenation, absolute 
+    difference, and element-wise product.
+    
+    \item \textbf{IndependentSiamese:} A dual-branch architecture with 
+    \emph{independent} backbones for the dentate and edentulous branches, 
+    followed by the same 4-way feature fusion and MLP head.
+\end{itemize}
+
+Table~\ref{tab:baseline} reports the matched-setting five-fold comparison.
+At the observed prevalence, an all-positive predictor obtains an F1 score of
+$0.6427$ but has zero specificity. We therefore report accuracy and
+specificity alongside F1 to reveal whether positive-pair detection is
+accompanied by rejection of non-compatible pairs.
+
+\begin{table}[t]
+\caption{Architecture comparison without an explicit scale-feature vector (stratified 5-fold CV on 718 pairs).}
+    \label{tab:baseline}
+    \begin{center}
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|c|}
+        \hline
+        \textbf{Method} & \textbf{F1 (mean$\pm$std)} & \textbf{Acc.} & \textbf{Spec.} & \textbf{\#Params} \\
+        \hline
+        All-positive rule & 0.6427 & 0.4735 & 0.0000 & -- \\
+        \hline
+        ConcatClassifier & $0.6850\pm0.0123$ & 0.6390 & 0.4705 & 24.6M \\
+        \hline
+        SharedSiamese & $0.6429\pm0.0413$ & 0.5528 & 0.2846 & 27.8M \\
+        \hline
+        \textbf{IndependentSiamese} & $\mathbf{0.7107\pm0.0218}$ & \textbf{0.6934} & \textbf{0.6031} & 51.3M \\
+        \hline
+    \end{tabular}
+    \end{center}
+\end{table}
+
+\vspace{0.5em}
+\noindent\textbf{Analysis.}
+IndependentSiamese provides the highest mean F1 among the matched
+architectures, improving over ConcatClassifier by $0.0256$ and over
+SharedSiamese by $0.0677$. It also increases mean specificity to $0.6031$,
+compared with $0.4705$ and $0.2846$, respectively. Fold-wise, the selected
+model exceeds ConcatClassifier in four of five folds and SharedSiamese in all
+five folds. These results justify selecting independent domain-specific
+encoders as the baseline configuration carried into ablation analysis. They
+remain cross-validation model-selection evidence on a constructed-pair
+dataset, rather than proof of external clinical generalization.
+
+%--------------------------------------------------------------------------------
+
+\subsection{Ablation Study}
+\label{sec:ablation}
+
+The selected IndependentSiamese uses four-way fusion without an explicit
+scale-feature vector. Table~\ref{tab:ablation} compares this setting with
+adding the six-dimensional scale vector, normalizing tooth foreground size to
+remove its absolute-scale cue, and retaining only two-way feature
+concatenation. For the scale-removal run, the archived experiment metadata
+records normalization of the tooth foreground to 85\% canvas occupancy while
+the edentulous metric canvas is retained.
+
+\begin{table}[t]
+    \caption{Ablation results for the independent-branch model (5-fold CV).}
+    \label{tab:ablation}
+    \begin{center}
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{Variant} & \textbf{F1 (mean$\pm$std)} & $\boldsymbol{\Delta}$\textbf{F1} & \textbf{Spec.} \\
+        \hline
+        + explicit scale feature & $0.6889\pm0.0183$ & $-0.0217$ & 0.4282 \\
+        \hline
+        tooth-scale normalized & $0.6629\pm0.0360$ & $-0.0477$ & 0.2496 \\
+        \hline
+        2-way fusion $[\mathbf{f}_t;\mathbf{f}_e]$ & $0.7105\pm0.0281$ & $-0.0002$ & 0.5563 \\
+        \hline
+        \textbf{Selected (4-way, no SF)} & $\mathbf{0.7107\pm0.0218}$ & -- & \textbf{0.6031} \\
+        \hline
+    \end{tabular}
+    \end{center}
+\end{table}
+
+\vspace{0.5em}
+\noindent\textbf{Analysis.}
+Not appending the explicit scale vector improves mean F1 by $0.0217$ over its
+otherwise comparable counterpart and wins in four of five folds. This
+suggests that the metric depth map provides a more effective representation
+of size than an additional hand-crafted scale input in the present
+configuration. Normalizing the tooth foreground size decreases mean F1 by
+$0.0477$ and lowers mean specificity from $0.6031$ to $0.2496$; the
+selected configuration wins four of five individual folds in this
+comparison. Thus, the present controlled comparison supports preserving the
+absolute tooth-scale cue in the depth-map representation, although repeated
+runs and a larger locked test set remain necessary for a stronger causal
+claim. Finally, four-way fusion and two-way concatenation are essentially
+tied in F1 ($0.7107$ versus $0.7105$). We retain four-way fusion because it
+is the numerically highest recorded setting and achieves higher specificity,
+not because its F1 advantage is established as significant.
+
+\subsection{Reliability Analysis}
+
+The reliability analysis is defined for manually annotated projection pairs
+using the metric measurements in Sec.~\ref{sec:verification}.  Its results
+should be reported separately for true-positive, true-negative, false-positive,
+and false-negative network outcomes once the annotations are completed.
+Particular attention is required for false-positive predictions with large
+curve discrepancy: although the selected model reaches higher specificity
+than the evaluated baselines, its mean specificity of $0.6031$ leaves
+substantial room for post-hoc geometric review.
+
+\section{Conclusion}
+
+This work presents a dentate--edentulous matching framework that combines
+metric-calibrated orthographic depth projections with a post-hoc geometric
+verification design.  In matched five-fold architecture comparisons, an
+independent-branch Siamese network without an appended scale-feature vector
+achieved the best mean F1 score of $0.7107$ and highest mean specificity of
+$0.6031$ among the evaluated architectural baselines on 718 usable pairs.
+It outperformed early fusion and shared encoders, supporting independent
+domain-specific representations for this cross-structure task.
+
+The ablations further favor the selected no-explicit-scale-feature
+configuration: adding a six-dimensional scale vector decreases mean F1 to
+$0.6889$, and tooth-scale normalization decreases it to $0.6629$. In
+contrast, the difference between four-way and two-way feature fusion is
+negligible. These findings support the selected configuration within the
+current cross-validation protocol, while the limited pair-level dataset and
+absence of external clinical testing preclude stronger claims. Future work
+will combine locked-set evaluation with the planned annotation-based
+geometric analysis before clinical interpretation.
+
+\section{References}
+
+\begin{thebibliography}{99}
+
+\bibitem{cui2019toothnet}
+Z. Cui, C. Li, and W. Wang, ``ToothNet: automatic tooth instance segmentation and identification from cone beam CT images,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2019, pp. 6368--6377.
+
+\bibitem{chen2023ctaunet}
+Z. Chen, S. Chen, and F. Hu, ``CTA-UNet: cnn-transformer architecture unet for dental CBCT images segmentation,'' \emph{Phys. Med. Biol.}, vol. 68, no. 17, p. 175042, August 2023.
+
+\bibitem{kim2023dhunet}
+S. Kim, I.-S. Song, and S.~J. Baek, ``Automatic segmentation of internal tooth structure from CBCT images using hierarchical deep learning,'' in \emph{Proc. Int. Conf. Med. Image Comput. Comput.-Assist. Intervent. (MICCAI)}, ser. Lect. Notes Comput. Sci., vol. 14222, 2023, pp. 703--713.
+
+\bibitem{dou2022tsdnet}
+W. Dou \emph{et al.}, ``Tooth instance segmentation based on capturing dependencies and receptive field adjustment in cone beam computed tomography,'' \emph{Comput. Animat. Virtual Worlds}, vol. 33, no. 6, e2119, November/December 2022.
+
+\bibitem{lim2022toothgroupnet}
+H.-Y. Lim and M.-C. Kim, ``ToothGroupNetwork: 3D dental surface segmentation with Tooth Group Network,'' GitHub repository, 2022. [Online]. Available: https://github.com/limhoyeon/ToothGroupNetwork
+
+\bibitem{mrus2026}
+D. Morozov, R. Dorent, and N. Haouchine, ``A 3D cross-modal keypoint descriptor for MR-US matching and registration,'' arXiv:2507.18551, July 2025.
+
+\bibitem{crossview2023}
+Z. Rao, J. Lu, C. Li, and H. Guo, ``A cross-view image matching method with feature enhancement,'' \emph{Remote Sens.}, vol. 15, no. 8, p. 2083, 2023.
+
+\bibitem{digitalworkflow2025}
+J. Abduo and V. Rasaie, ``Digital workflows in prosthodontics,'' \emph{Aust. Dent. J.}, vol. 70, suppl. 1, pp. S146--S158, Dec. 2025, doi: 10.1111/adj.70005.
+
+\bibitem{denturecase2025}
+C.~R. Luna-Dom\'{\i}nguez \emph{et al.}, ``Clinical implementation of a fully digital workflow for the fabrication of a maxillary complete denture: a case report,'' \emph{Dent. J.}, vol. 13, no. 11, p. 524, 2025.
+
+\bibitem{singledenture2024}
+Y. Yang \emph{et al.}, ``A digital workflow for single complete denture using a multi-functional diagnostic denture,'' \emph{J. Dent. Sci.}, vol. 18, no. 2, pp. 889--892, April 2023.
+
+\bibitem{ncmi2023}
+National Population Health Science Data Center, ``Public dataset of edentulous jaw models,'' 2023. [Online]. Available:
+https://www.ncmi.cn/\allowbreak phda/\allowbreak dataDetails.html?\allowbreak type=project\_data\allowbreak \&\allowbreak id=CSTR:17970.11.\allowbreak A00EX.\allowbreak 202309.79.V1.0\allowbreak -V1.0
+
+\end{thebibliography}
+
+
+\end{document}

@@ -3,12 +3,13 @@ kfold_train_siamese_2way.py — Ablation: Siamese 融合只用 [f_t; f_e]
 
 与 kfold_train_only_depth.py 的唯一区别：
   - 特征拼接从 4-way [f_t, f_e, |f_t-f_e|, f_t*f_e] 变为 2-way [f_t, f_e]
-  - head 输入从 (4*feat_dim + scale_dim) 变为 (2*feat_dim + scale_dim)
+  - head 输入从 (4*feat_dim + scale_dim) 变为 (2*feat_dim)
   - 去掉了差值特征 |f_t-f_e| 和乘积特征 f_t*f_e
+  - 不使用 scale_feature
 
 消融目的：验证差值/乘积特征（显式比较特征）的贡献
   - 预处理仍保持绝对尺度（20px/mm + keep_aspect padding）
-  - Scale Feature 仍保留
+  - 不使用 Scale Feature
   - 仅去掉显式特征比较
 """
 
@@ -235,18 +236,16 @@ class SiameseMatchNet(nn.Module):
     """
     Siamese 匹配网络 — 2-way 融合版本
 
-    与原版区别：仅拼接 [f_t, f_e]，不使用差值/乘积特征
-    head 输入 = 2*feat_dim + scale_dim
+    与原版区别：仅拼接 [f_t, f_e]，不使用差值/乘积特征，不使用 scale_feature
+    head 输入 = 2*feat_dim
     """
 
     def __init__(self, backbone_name: str, pretrained: bool = True,
                  shared: bool = False,
                  head_hidden: Tuple[int, ...] = (512, 128),
-                 head_dropout: float = 0.1,
-                 scale_dim: int = SCALE_DIM):
+                 head_dropout: float = 0.1):
         super().__init__()
         self.shared = shared
-        self.scale_dim = scale_dim
 
         self.tooth_bb, feat_dim = _make_backbone(backbone_name, pretrained)
         if shared:
@@ -256,8 +255,8 @@ class SiameseMatchNet(nn.Module):
 
         self.pool = nn.AdaptiveAvgPool2d(1)
 
-        # ★ 2-way fusion: [f_t, f_e] + scale_feat
-        in_dim = feat_dim * 2 + scale_dim
+        # ★ 2-way fusion: [f_t, f_e]
+        in_dim = feat_dim * 2
         layers = []
         prev = in_dim
         for h in head_hidden:
@@ -280,17 +279,12 @@ class SiameseMatchNet(nn.Module):
         feat = backbone(x)
         return self.pool(feat).flatten(1)
 
-    def forward(self, tooth, eden, scale_feat=None):
+    def forward(self, tooth, eden):
         ft = self.encode(self.tooth_bb, tooth)  # [B, feat_dim]
         fe = self.encode(self.eden_bb,  eden)
 
         # ★ 仅拼接 [f_t, f_e]，不计算差值和乘积
         x = torch.cat([ft, fe], dim=1)  # [B, 2*feat_dim]
-
-        if scale_feat is None:
-            scale_feat = torch.zeros(x.shape[0], self.scale_dim,
-                                     device=x.device, dtype=x.dtype)
-        x = torch.cat([x, scale_feat], dim=1)  # [B, 2*feat_dim + scale_dim]
         return self.head(x).squeeze(-1)
 
     @property
@@ -494,9 +488,8 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
             tooth = batch["tooth_img"].to(device)
             eden  = batch["eden_img"].to(device)
             lbl   = batch["label"].to(device)
-            sf    = batch["scale_feature"].to(device)
 
-            logits = model(tooth, eden, sf)
+            logits = model(tooth, eden)
             loss   = criterion(logits, lbl) / accum
             loss.backward()
 
@@ -521,8 +514,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 tooth = batch["tooth_img"].to(device)
                 eden  = batch["eden_img"].to(device)
                 lbl   = batch["label"].to(device)
-                sf    = batch["scale_feature"].to(device)
-                out   = model(tooth, eden, sf)
+                out   = model(tooth, eden)
                 va_loss += criterion(out, lbl).item()
                 va_preds.extend(torch.sigmoid(out).cpu().numpy())
                 va_lbls .extend(lbl.cpu().numpy())
@@ -572,7 +564,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 "shared": args.shared_backbone,
                 "head_hidden": tuple(args.head_hidden),
                 "head_dropout": args.head_dropout,
-                "scale_dim": model.scale_dim,
+                "scale_dim": 0,
                 "ablation": "siamese_2way_fusion",
             }, fold_dir / "best_model.pth")
             logger.info(f"          ★ Best F1={best_f1:.4f}")

@@ -271,17 +271,15 @@ class ConcatClassifier(nn.Module):
 
     def __init__(self, backbone_name: str = "resnet50", pretrained: bool = True,
                  head_hidden: Tuple[int, ...] = (512, 128),
-                 head_dropout: float = 0.1,
-                 scale_dim: int = SCALE_DIM):
+                 head_dropout: float = 0.1):
         super().__init__()
-        self.scale_dim = scale_dim
 
         # 单个 backbone，输入 2 通道（tooth + eden 拼接）
         self.backbone, feat_dim = _make_backbone(backbone_name, pretrained, in_channels=2)
         self.pool = nn.AdaptiveAvgPool2d(1)
 
-        # MLP head: feat_dim + scale_dim → 1
-        in_dim = feat_dim + scale_dim
+        # MLP head: feat_dim → 1
+        in_dim = feat_dim
         layers = []
         prev = in_dim
         for h in head_hidden:
@@ -300,18 +298,14 @@ class ConcatClassifier(nn.Module):
                 if m.bias is not None:
                     nn.init.zeros_(m.bias)
 
-    def forward(self, tooth, eden, scale_feat=None):
+    def forward(self, tooth, eden):
         # 沿通道拼接: [B, 1, H, W] + [B, 1, H, W] → [B, 2, H, W]
         x = torch.cat([tooth, eden], dim=1)
 
         feat = self.backbone(x)                    # [B, C, H', W']
         feat = self.pool(feat).flatten(1)          # [B, feat_dim]
 
-        if scale_feat is None:
-            scale_feat = torch.zeros(feat.shape[0], self.scale_dim,
-                                     device=feat.device, dtype=feat.dtype)
-        x = torch.cat([feat, scale_feat], dim=1)   # [B, feat_dim + scale_dim]
-        return self.head(x).squeeze(-1)            # [B]
+        return self.head(feat).squeeze(-1)         # [B]
 
     @property
     def num_parameters(self):
@@ -350,17 +344,15 @@ class SharedSiamese(nn.Module):
 
     def __init__(self, backbone_name: str = "resnet50", pretrained: bool = True,
                  head_hidden: Tuple[int, ...] = (512, 128),
-                 head_dropout: float = 0.1,
-                 scale_dim: int = SCALE_DIM):
+                 head_dropout: float = 0.1):
         super().__init__()
-        self.scale_dim = scale_dim
 
         # 共享 backbone（单个实例，两个分支共用）
         self.backbone, feat_dim = _make_backbone(backbone_name, pretrained, in_channels=1)
         self.pool = nn.AdaptiveAvgPool2d(1)
 
-        # 4路特征 + scale_feature
-        in_dim = feat_dim * 4 + scale_dim
+        # 4路特征
+        in_dim = feat_dim * 4
         layers = []
         prev = in_dim
         for h in head_hidden:
@@ -383,7 +375,7 @@ class SharedSiamese(nn.Module):
         feat = self.backbone(x)                    # [B, C, H, W]
         return self.pool(feat).flatten(1)          # [B, C]
 
-    def forward(self, tooth, eden, scale_feat=None):
+    def forward(self, tooth, eden):
         ft = self.encode(tooth)                    # [B, feat_dim]
         fe = self.encode(eden)                     # [B, feat_dim]
 
@@ -391,10 +383,6 @@ class SharedSiamese(nn.Module):
         prod = ft * fe
         x    = torch.cat([ft, fe, diff, prod], dim=1)   # [B, 4*feat_dim]
 
-        if scale_feat is None:
-            scale_feat = torch.zeros(x.shape[0], self.scale_dim,
-                                     device=x.device, dtype=x.dtype)
-        x = torch.cat([x, scale_feat], dim=1)            # [B, 4*feat_dim + scale_dim]
         return self.head(x).squeeze(-1)                  # [B]
 
     @property
@@ -624,9 +612,8 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
             tooth = batch["tooth_img"].to(device)
             eden  = batch["eden_img"].to(device)
             lbl   = batch["label"].to(device)
-            sf    = batch["scale_feature"].to(device)
 
-            logits = model(tooth, eden, sf)
+            logits = model(tooth, eden)
             loss   = criterion(logits, lbl) / accum
             loss.backward()
 
@@ -651,8 +638,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 tooth = batch["tooth_img"].to(device)
                 eden  = batch["eden_img"].to(device)
                 lbl   = batch["label"].to(device)
-                sf    = batch["scale_feature"].to(device)
-                out   = model(tooth, eden, sf)
+                out   = model(tooth, eden)
                 va_loss += criterion(out, lbl).item()
                 va_preds.extend(torch.sigmoid(out).cpu().numpy())
                 va_lbls .extend(lbl.cpu().numpy())
@@ -702,7 +688,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 "model_type": model_type,
                 "head_hidden": tuple(args.head_hidden),
                 "head_dropout": args.head_dropout,
-                "scale_dim": model.scale_dim,
+                "scale_dim": 0,
             }, fold_dir / "best_model.pth")
             logger.info(f"          ★ Best F1={best_f1:.4f}")
         else:

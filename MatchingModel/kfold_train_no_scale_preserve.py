@@ -1,13 +1,13 @@
 """
-kfold_train_no_scale_preserve.py — Ablation: 不保持绝对尺度
+kfold_train_no_scale_preserve.py — Ablation: 移除牙列绝对尺度线索
 
-与 kfold_train_only_depth.py 的唯一区别：
-  - load_depth_only → load_depth_direct_resize
-    不再保持宽高比 + padding，而是直接 resize 到 224×224
-  - 深度图不再反映真实物理大小（20px/mm 的尺度信息被破坏）
-  - scale_feature 仍然计算但不再携带有意义的尺度信息
+与 no-scale-feature 对照模型的区别：
+  - tooth 分支从非零前景框裁剪后，统一缩放到画布占比 0.85
+  - eden 分支继续保留 metric canvas 的相对尺度表示
+  - 模型不接收显式 scale_feature
 
-消融目的：验证"绝对尺度保持"（20px/mm 预处理设计）的贡献
+消融目的：在不改变 edentulous 参照画布的条件下，验证 tooth
+绝对尺度线索对匹配性能的贡献。
 """
 
 import os
@@ -39,23 +39,60 @@ from MatchingModel.utils import get_logger, save_checkpoint, build_scheduler
 
 
 # ---------------------------------------------------------------------------
-# Image loading — 直接 resize，不保持宽高比
+# Image loading
 # ---------------------------------------------------------------------------
 
-def load_depth_direct_resize(depth_path: Path,
+def load_depth_metric_canvas(depth_path: Path,
                              image_size: Tuple[int, int]) -> Tuple[torch.Tensor, float, float]:
-    """直接 resize 到目标尺寸，不保持宽高比，破坏绝对尺度信息。"""
+    """Resize the full metric canvas with aspect-ratio-preserving padding."""
     target_h, target_w = image_size
     img = Image.open(depth_path).convert("L")
+    orig_w, orig_h = img.size
 
-    # ★ 关键改动：直接 resize，不保持宽高比
-    img = img.resize((target_w, target_h), Image.BILINEAR)
-
+    scale = min(target_w / orig_w, target_h / orig_h)
+    new_w = int(round(orig_w * scale))
+    new_h = int(round(orig_h * scale))
+    img = img.resize((new_w, new_h), Image.BILINEAR)
+    pad_t = (target_h - new_h) // 2
+    pad_l = (target_w - new_w) // 2
     t = TF.to_tensor(img)
+    t = F.pad(t, [pad_l, target_w - new_w - pad_l,
+                  pad_t, target_h - new_h - pad_t])
     fg_ratio = float((t > 0).sum().item()) / (target_h * target_w)
-    # scale 不再有物理意义，设为 1.0
-    scale = 1.0
     return t, scale, fg_ratio
+
+
+def load_tooth_canonical_occupancy(
+    depth_path: Path,
+    image_size: Tuple[int, int],
+    occupancy: float,
+) -> Tuple[torch.Tensor, float, float]:
+    """Normalize tooth foreground size while preserving its aspect ratio."""
+    target_h, target_w = image_size
+    t = TF.to_tensor(Image.open(depth_path).convert("L"))
+    mask = t[0] > 0
+    if not bool(mask.any()):
+        return load_depth_metric_canvas(depth_path, image_size)
+
+    ys, xs = torch.where(mask)
+    crop = t[:, int(ys.min()):int(ys.max()) + 1, int(xs.min()):int(xs.max()) + 1]
+    crop_h, crop_w = crop.shape[-2:]
+
+    max_h = max(1, int(round(target_h * occupancy)))
+    max_w = max(1, int(round(target_w * occupancy)))
+    scale = min(max_w / crop_w, max_h / crop_h)
+    new_w = max(1, min(target_w, int(round(crop_w * scale))))
+    new_h = max(1, min(target_h, int(round(crop_h * scale))))
+    resized = F.interpolate(
+        crop.unsqueeze(0), (new_h, new_w), mode="bilinear", align_corners=False
+    ).squeeze(0)
+
+    pad_t = (target_h - new_h) // 2
+    pad_l = (target_w - new_w) // 2
+    out = F.pad(resized, [pad_l, target_w - new_w - pad_l,
+                          pad_t, target_h - new_h - pad_t])
+    fg_ratio = float((out > 0).sum().item()) / (target_h * target_w)
+    return out, scale, fg_ratio
 
 
 class Normalize1ch:
@@ -107,23 +144,25 @@ class DepthAugmentor:
 
 
 # ---------------------------------------------------------------------------
-# Dataset
+# Dataset: tooth scale is normalized; eden retains the metric canvas.
 # ---------------------------------------------------------------------------
 
-SCALE_DIM = 6
+SCALE_DIM = 6  # Returned for compatibility; the model does not consume it.
 
 
 class DepthOnlyDataset(Dataset):
     SUFFIXES = {"eden_depth": "_eden_depth.png", "tooth_depth": "_tooth_depth.png"}
 
     def __init__(self, data_dir, labels_csv, image_size=(224, 224),
-                 tooth_aug=None, eden_aug=None, normalizer=None, split="train"):
+                 tooth_aug=None, eden_aug=None, normalizer=None, split="train",
+                 tooth_canonical_occupancy=0.85):
         self.data_dir   = Path(data_dir)
         self.image_size = image_size
         self.tooth_aug  = tooth_aug
         self.eden_aug   = eden_aug
         self.normalizer = normalizer
         self.split      = split
+        self.tooth_canonical_occupancy = tooth_canonical_occupancy
         self.samples    = self._load(labels_csv)
 
     @staticmethod
@@ -164,9 +203,10 @@ class DepthOnlyDataset(Dataset):
 
     def __getitem__(self, idx):
         s = self.samples[idx]
-        # ★ 使用直接 resize 版本，不保持宽高比
-        tooth, ts, tfg = load_depth_direct_resize(s["tooth_depth"], self.image_size)
-        eden,  es, efg = load_depth_direct_resize(s["eden_depth"],  self.image_size)
+        tooth, ts, tfg = load_tooth_canonical_occupancy(
+            s["tooth_depth"], self.image_size, self.tooth_canonical_occupancy
+        )
+        eden, es, efg = load_depth_metric_canvas(s["eden_depth"], self.image_size)
         if self.tooth_aug:  tooth = self.tooth_aug(tooth)
         if self.eden_aug:   eden  = self.eden_aug(eden)
         if self.normalizer:
@@ -194,7 +234,7 @@ class DepthOnlyDataset(Dataset):
 
 
 # ---------------------------------------------------------------------------
-# Siamese model (与原版完全相同)
+# Siamese model (与 no-scale-feature 对照模型相同)
 # ---------------------------------------------------------------------------
 
 def _make_backbone(name: str, pretrained: bool):
@@ -232,11 +272,9 @@ class SiameseMatchNet(nn.Module):
     def __init__(self, backbone_name: str, pretrained: bool = True,
                  shared: bool = False,
                  head_hidden: Tuple[int, ...] = (512, 128),
-                 head_dropout: float = 0.1,
-                 scale_dim: int = SCALE_DIM):
+                 head_dropout: float = 0.1):
         super().__init__()
         self.shared = shared
-        self.scale_dim = scale_dim
 
         self.tooth_bb, feat_dim = _make_backbone(backbone_name, pretrained)
         if shared:
@@ -246,7 +284,7 @@ class SiameseMatchNet(nn.Module):
 
         self.pool = nn.AdaptiveAvgPool2d(1)
 
-        in_dim = feat_dim * 4 + scale_dim
+        in_dim = feat_dim * 4
         layers = []
         prev = in_dim
         for h in head_hidden:
@@ -269,7 +307,7 @@ class SiameseMatchNet(nn.Module):
         feat = backbone(x)
         return self.pool(feat).flatten(1)
 
-    def forward(self, tooth, eden, scale_feat=None):
+    def forward(self, tooth, eden):
         ft = self.encode(self.tooth_bb, tooth)
         fe = self.encode(self.eden_bb,  eden)
 
@@ -277,10 +315,6 @@ class SiameseMatchNet(nn.Module):
         prod = ft * fe
         x    = torch.cat([ft, fe, diff, prod], dim=1)
 
-        if scale_feat is None:
-            scale_feat = torch.zeros(x.shape[0], self.scale_dim,
-                                     device=x.device, dtype=x.dtype)
-        x = torch.cat([x, scale_feat], dim=1)
         return self.head(x).squeeze(-1)
 
     @property
@@ -316,7 +350,8 @@ def build_siamese_optimizer(model: SiameseMatchNet, cfg, backbone_lr_scale: floa
 # Dataset factory
 # ---------------------------------------------------------------------------
 
-def create_datasets(cfg, data_root: Path, use_all_splits: bool = False):
+def create_datasets(cfg, data_root: Path, use_all_splits: bool = False,
+                    tooth_canonical_occupancy: float = 0.85):
     dc  = cfg.data
     norm = Normalize1ch()
     csv_path = data_root / "labels.csv"
@@ -344,9 +379,11 @@ def create_datasets(cfg, data_root: Path, use_all_splits: bool = False):
         if not sdir.is_dir(): continue
         try:
             ds_aug   = DepthOnlyDataset(sdir, csv_path, dc.image_size,
-                                        tooth_aug, eden_aug, norm, sp)
+                                        tooth_aug, eden_aug, norm, sp,
+                                        tooth_canonical_occupancy)
             ds_clean = DepthOnlyDataset(sdir, csv_path, dc.image_size,
-                                        None, None, norm, sp)
+                                        None, None, norm, sp,
+                                        tooth_canonical_occupancy)
             if len(ds_aug) > 0:
                 tr_dsets.append(ds_aug)
                 va_dsets.append(ds_clean)
@@ -383,7 +420,7 @@ def create_datasets(cfg, data_root: Path, use_all_splits: bool = False):
 
 def parse_args():
     p = argparse.ArgumentParser(
-        description="K-Fold Siamese Depth-Only — Ablation: 不保持绝对尺度 (直接resize)")
+        description="K-Fold Siamese Depth-Only — Ablation: 移除牙列绝对尺度线索")
 
     p.add_argument("--k-folds",            type=int,   default=5)
     p.add_argument("--fold",               type=int,   default=None)
@@ -405,12 +442,17 @@ def parse_args():
 
     p.add_argument("--data-dir",           type=str,   default=None)
     p.add_argument("--use-all-splits",     action="store_true")
+    p.add_argument("--tooth-canonical-occupancy", type=float, default=0.85,
+                   help="tooth foreground occupancy on the normalized canvas")
     p.add_argument("--seed",               type=int,   default=42)
     p.add_argument("--output-dir",         type=str,
                    default="MatchingCheckpoints/KFold_NoScalePreserve")
     p.add_argument("--device",             type=str,   default="cuda")
 
-    return p.parse_args()
+    args = p.parse_args()
+    if not 0 < args.tooth_canonical_occupancy <= 1:
+        p.error("--tooth-canonical-occupancy must be within (0, 1].")
+    return args
 
 
 def set_seed(seed):
@@ -459,7 +501,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
 
     bb_lr = cfg.train.learning_rate * args.backbone_lr_scale
     logger.info("=" * 65)
-    logger.info(f"Fold {fold+1}/{cfg.train.k_folds}  [Ablation: No Scale Preserve]")
+    logger.info(f"Fold {fold+1}/{cfg.train.k_folds}  [Ablation: No Tooth Absolute Scale]")
     logger.info("=" * 65)
     logger.info(f"Train: {len(tr_idx)}  pos={pos_n} neg={neg_n} pw={pos_w:.3f}")
     logger.info(f"Val  : {len(va_idx)} (no augmentation)")
@@ -469,7 +511,11 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
     logger.info(f"LR   : head={cfg.train.learning_rate:.2e}  "
                 f"backbone={bb_lr:.2e}  (scale={args.backbone_lr_scale})")
     logger.info(f"BS   : {cfg.train.batch_size}  WD={cfg.train.weight_decay:.2e}")
-    logger.info(f"NOTE : 直接 resize 到 224×224，不保持绝对尺度 (20px/mm)")
+    logger.info(
+        "NOTE : tooth foreground normalized to "
+        f"occupancy={args.tooth_canonical_occupancy:.2f}; "
+        "edentulous metric canvas preserved; no explicit scale feature"
+    )
     logger.info("")
 
     best_f1, best_ep, patience = 0., 0, 0
@@ -484,9 +530,8 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
             tooth = batch["tooth_img"].to(device)
             eden  = batch["eden_img"].to(device)
             lbl   = batch["label"].to(device)
-            sf    = batch["scale_feature"].to(device)
 
-            logits = model(tooth, eden, sf)
+            logits = model(tooth, eden)
             loss   = criterion(logits, lbl) / accum
             loss.backward()
 
@@ -511,8 +556,7 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 tooth = batch["tooth_img"].to(device)
                 eden  = batch["eden_img"].to(device)
                 lbl   = batch["label"].to(device)
-                sf    = batch["scale_feature"].to(device)
-                out   = model(tooth, eden, sf)
+                out   = model(tooth, eden)
                 va_loss += criterion(out, lbl).item()
                 va_preds.extend(torch.sigmoid(out).cpu().numpy())
                 va_lbls .extend(lbl.cpu().numpy())
@@ -562,8 +606,9 @@ def train_one_fold(fold, tr_idx, va_idx, tr_ds, va_ds, cfg, args, out_dir, devic
                 "shared": args.shared_backbone,
                 "head_hidden": tuple(args.head_hidden),
                 "head_dropout": args.head_dropout,
-                "scale_dim": model.scale_dim,
-                "ablation": "no_scale_preserve",
+                "scale_dim": 0,
+                "ablation": "no_tooth_absolute_scale",
+                "tooth_canonical_occupancy": args.tooth_canonical_occupancy,
             }, fold_dir / "best_model.pth")
             logger.info(f"          ★ Best F1={best_f1:.4f}")
         else:
@@ -608,7 +653,7 @@ def main():
 
     logger = get_logger("NoScalePreserve.KFold", log_file=out_dir / "train.log")
     logger.info("=" * 65)
-    logger.info("ToothMatchNet K-Fold  [Ablation: No Scale Preserve]")
+    logger.info("ToothMatchNet K-Fold  [Ablation: No Tooth Absolute Scale]")
     logger.info("=" * 65)
     logger.info(f"Start: {datetime.now():%Y-%m-%d %H:%M:%S}")
     logger.info(f"  backbone         : {args.backbone}")
@@ -625,7 +670,11 @@ def main():
     logger.info(f"  focal_alpha      : {args.focal_alpha}")
     logger.info(f"  warmup_epochs    : {args.warmup_epochs}")
     logger.info(f"  k_folds          : {args.k_folds}")
-    logger.info(f"  ★ ABLATION       : 直接 resize 到 224×224，不保持绝对尺度")
+    logger.info(
+        "  ABLATION         : normalize tooth foreground to "
+        f"{args.tooth_canonical_occupancy:.2f} canvas occupancy; "
+        "keep eden metric canvas"
+    )
     logger.info("")
 
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
@@ -637,7 +686,9 @@ def main():
     data_root = Path(args.data_dir) if args.data_dir else proj_root / "MatchingData"
     logger.info(f"Data: {data_root}")
 
-    tr_ds, va_ds = create_datasets(cfg, data_root, args.use_all_splits)
+    tr_ds, va_ds = create_datasets(
+        cfg, data_root, args.use_all_splits, args.tooth_canonical_occupancy
+    )
     all_idx    = list(range(len(tr_ds)))
     all_labels = [tr_ds.samples[i]["label"] for i in all_idx]
     logger.info("")
@@ -659,7 +710,7 @@ def main():
 
     logger.info("")
     logger.info("=" * 65)
-    logger.info("K-Fold Summary  [Ablation: No Scale Preserve]")
+    logger.info("K-Fold Summary  [Ablation: No Tooth Absolute Scale]")
     logger.info("=" * 65)
     for r in results:
         logger.info(f"  Fold {r['fold']}: F1={r['best_f1']:.4f}  "
@@ -680,7 +731,8 @@ def main():
             "lr": args.lr, "backbone_lr_scale": args.backbone_lr_scale,
             "batch_size": args.batch_size, "weight_decay": args.weight_decay,
             "focal_alpha": args.focal_alpha, "k_folds": args.k_folds,
-            "ablation": "no_scale_preserve",
+            "ablation": "no_tooth_absolute_scale",
+            "tooth_canonical_occupancy": args.tooth_canonical_occupancy,
         },
         "fold_results": results,
         "mean_f1": float(np.mean([r["best_f1"] for r in results])) if results else 0.,

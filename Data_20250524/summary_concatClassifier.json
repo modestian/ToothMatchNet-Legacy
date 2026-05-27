@@ -1,0 +1,57 @@
+{
+  "config": {
+    "model_type": "concat",
+    "backbone": "resnet50",
+    "pretrained": true,
+    "head_hidden": [
+      512,
+      128
+    ],
+    "head_dropout": 0.1,
+    "lr": 0.0003,
+    "backbone_lr_scale": 0.1,
+    "batch_size": 16,
+    "weight_decay": 0.01,
+    "focal_alpha": 0.5,
+    "k_folds": 5
+  },
+  "fold_results": [
+    {
+      "fold": 1,
+      "best_f1": 0.8,
+      "best_epoch": 4,
+      "train_samples": 373,
+      "val_samples": 94
+    },
+    {
+      "fold": 2,
+      "best_f1": 0.8,
+      "best_epoch": 4,
+      "train_samples": 373,
+      "val_samples": 94
+    },
+    {
+      "fold": 3,
+      "best_f1": 0.8266666666666667,
+      "best_epoch": 22,
+      "train_samples": 374,
+      "val_samples": 93
+    },
+    {
+      "fold": 4,
+      "best_f1": 0.8169014084507041,
+      "best_epoch": 47,
+      "train_samples": 374,
+      "val_samples": 93
+    },
+    {
+      "fold": 5,
+      "best_f1": 0.8104575163398693,
+      "best_epoch": 54,
+      "train_samples": 374,
+      "val_samples": 93
+    }
+  ],
+  "mean_f1": 0.810805118291448,
+  "std_f1": 0.01022130579002852
+}
