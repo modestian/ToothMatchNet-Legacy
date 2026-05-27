@@ -1,393 +1,352 @@
 # ToothMatchNet 模型介绍
 
-## 项目概述
+## 1. 当前任务与结论
 
-**ToothMatchNet** 是一个用于牙列-牙颌匹配的二分类深度学习模型。该模型的核心任务是判断患者的牙列模型图像与无牙颌（牙列缺失）图像是否属于同一人，从而实现牙科修复体的自动匹配与识别。
+ToothMatchNet 用于判断一对牙列投影图和无牙颌投影图是否满足实验定义下的匹配关系。当前论文实验以正交深度投影作为输入，投影过程保留物理尺度，使较大的模型在图像中仍然表现为较大的前景范围。
 
----
+截至 `Data_20260527`，最终选中的模型配置是：
 
-## 目录
+| 项目 | 当前选择 |
+|------|----------|
+| 输入 | 牙列深度图 + 无牙颌深度图，均为单通道 |
+| 几何表达 | 保留正交投影中的绝对尺度信息 |
+| Backbone | 两个独立的 ImageNet 预训练 ResNet50 |
+| 融合 | `[f_t, f_e, |f_t-f_e|, f_t*f_e]` |
+| 显式 scale feature | 不输入网络 |
+| 训练入口 | [`kfold_train_no_scale_feat.py`](./kfold_train_no_scale_feat.py) |
+| 主要结果 | 5-fold F1 = `0.7107 +/- 0.0218` |
 
-1. [核心架构](#核心架构)
-2. [网络设计](#网络设计)
-3. [模型变体](#模型变体)
-4. [数据输入](#数据输入)
-5. [数据增强策略](#数据增强策略)
-6. [训练策略](#训练策略)
-7. [损失函数](#损失函数)
-8. [技术规格](#技术规格)
-9. [文件结构](#文件结构)
+这里需要特别区分两个概念：
 
----
+- **保留绝对尺度**：牙列和无牙颌投影在输入图像中仍保留其相对于固定物理画布的前景大小。这是当前最优模型使用的信息。
+- **显式 scale feature**：额外拼接由缩放比例和前景占比计算得到的 6 维向量。最新实验表明，该向量没有提升表现，因此最终模型不使用它。
 
-## 核心架构
+## 2. 当前主模型
 
-### 设计理念
+### 2.1 输入与预处理
 
-ToothMatchNet 采用**双分支架构**处理牙科图像匹配问题，主要基于以下洞察：
+主模型在 [`kfold_train_no_scale_feat.py`](./kfold_train_no_scale_feat.py) 中实现。每个样本包含：
 
-| 分支 | 图像类型 | 特点 | 处理策略 |
-|------|----------|------|----------|
-| **Tooth（牙列）** | 牙列印模图像 | 方向固定（U形，开口向下） | 水平翻转增强，禁止垂直翻转 |
-| **Eden（牙颌）** | 无牙颌印模图像 | 方向任意（0-360°） | 全角度旋转增强 |
-
-**关键设计决策**：两个分支使用**独立的（不共享）权重编码器**
-
-- 原因：牙列方向固定 vs 牙颌方向任意
-- 共享权重会强制相同特征空间 → 错误的归纳偏置
-- 独立权重让每个分支专门化
-
----
-
-## 网络设计
-
-### 架构图（ToothMatchNet + Cross-Attention）
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                           输入层 (4通道)                              │
-├─────────────────────────────────────────────────────────────────────┤
-│  牙列图像 (Tooth)              │  牙颌图像 (Eden)                      │
-│  [B, 4, H, W]                │  [B, 4, H, W]                        │
-│         │                            │                                │
-│         ▼                            ▼                                │
-│  ┌─────────────┐              ┌─────────────┐                        │
-│  │InputAdapter │              │InputAdapter │    4ch → 3ch           │
-│  │ (4→3)      │              │ (4→3)      │                        │
-│  └─────────────┘              └─────────────┘                        │
-│         │                            │                                │
-│         ▼                            ▼                                │
-│  ┌─────────────┐              ┌─────────────┐                        │
-│  │  Backbone   │              │  Backbone   │    ConvNeXt/ResNet      │
-│  │ (separate)  │              │ (separate)  │                        │
-│  └─────────────┘              └─────────────┘                        │
-│         │                            │                                │
-│         ▼                            ▼                                │
-│  ┌─────────────┐              ┌─────────────┐                        │
-│  │ Linear Proj │              │ Linear Proj │    feat_dim → embed_dim │
-│  └─────────────┘              └─────────────┘                        │
-│         │                            │                                │
-│         └──────────┬─────────────────┘                                │
-│                    ▼                                                   │
-│         ┌──────────────────────┐                                       │
-│         │  Cross-Attention    │    双向注意力融合                     │
-│         │  (N layers)         │    tooth ↔ eden                      │
-│         └──────────────────────┘                                       │
-│                    │                                                   │
-│                    ▼                                                   │
-│         ┌──────────────────────┐                                       │
-│         │ GlobalAvgPool +     │                                       │
-│         │ Concatenate          │                                       │
-│         └──────────────────────┘                                       │
-│                    │                                                   │
-│                    ▼                                                   │
-│         ┌──────────────────────┐                                       │
-│         │ Classification Head │    MLP → logit                        │
-│         │ [fused | scale]     │                                       │
-│         └──────────────────────┘                                       │
-│                    │                                                   │
-│                    ▼                                                   │
-│              [B, 1] logit  →  sigmoid  →  probability                 │
-└─────────────────────────────────────────────────────────────────────┘
+```text
+tooth_img: [B, 1, 224, 224]   # 牙列深度投影
+eden_img:  [B, 1, 224, 224]   # 无牙颌深度投影
+label:     [B]                 # 0 = non-match, 1 = match
 ```
 
-### 架构图（SiameseMatchNet）
+两张输入图均采用：
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                           输入层 (单通道深度图)                         │
-├─────────────────────────────────────────────────────────────────────┤
-│  牙列图像 (Tooth)              │  牙颌图像 (Eden)                      │
-│  [B, 1, H, W]                │  [B, 1, H, W]                        │
-│         │                            │                                │
-│         ▼                            ▼                                │
-│  ┌─────────────┐              ┌─────────────┐                        │
-│  │  Backbone   │              │  Backbone   │    1ch 输入               │
-│  │ (separate/  │              │ (separate/  │    (可选共享)              │
-│  │  shared)   │              │  shared)    │                        │
-│  └─────────────┘              └─────────────┘                        │
-│         │                            │                                │
-│         ▼                            ▼                                │
-│  ┌─────────────┐              ┌─────────────┐                        │
-│  │GlobalAvgPool│              │GlobalAvgPool│                        │
-│  │  [B, feat]  │              │  [B, feat]  │                        │
-│  └─────────────┘              └─────────────┘                        │
-│         │                            │                                │
-│         └──────────┬─────────────────┘                                │
-│                    ▼                                                   │
-│         ┌──────────────────────┐                                       │
-│         │  特征拼接与计算        │                                       │
-│         │  [f_t, f_e,           │                                       │
-│         │   |f_t-f_e|,          │                                       │
-│         │   f_t*f_e, scale]     │                                       │
-│         └──────────────────────┘                                       │
-│                    ▼                                                   │
-│         ┌──────────────────────┐                                       │
-│         │ MLP Head             │    [512, 128] → 1                     │
-│         └──────────────────────┘                                       │
-│                    │                                                   │
-│                    ▼                                                   │
-│              [B, 1] logit  →  sigmoid  →  probability                 │
-└─────────────────────────────────────────────────────────────────────┘
+1. 灰度深度图读取；
+2. 保持宽高比的缩放；
+3. 居中 padding 至 `224 x 224`；
+4. 单通道归一化，`mean=0.5`，`std=0.5`。
+
+由于缩放针对完整 metric canvas 而不是单独裁剪前景，牙弓在画布中的相对占用大小被保留下来。模型可以从图像本身学习尺寸相容性，而无需额外输入人工构造的尺度向量。
+
+### 2.2 双分支独立编码器
+
+牙列与无牙颌是两种不同形态的结构，其视觉分布并不对称：
+
+| 分支 | 输入对象 | 主要特点 |
+|------|----------|----------|
+| Tooth | 有牙牙列投影 | 具有清晰牙弓和牙冠轮廓，方向相对稳定 |
+| Eden | 无牙颌投影 | 主要表现为牙槽嵴轮廓，结构更平滑且方向变化更大 |
+
+因此当前模型使用**不共享权重**的两个 ResNet50 编码器：
+
+```text
+tooth image --> Tooth ResNet50 --> GAP --> f_t
+eden image  --> Eden  ResNet50 --> GAP --> f_e
 ```
 
----
+共享编码器的 baseline 明显下降，支持这种异构双分支设计。
 
-## 模型变体
+### 2.3 特征融合与分类头
 
-### 1. ToothMatchNet（原始架构）
+每个分支经全局平均池化获得特征向量 `f_t` 和 `f_e`。主模型使用四路融合：
 
-| 特性 | 说明 |
+```text
+z = concat(f_t, f_e, abs(f_t - f_e), f_t * f_e)
+```
+
+其中：
+
+| 分量 | 作用 |
 |------|------|
-| **输入** | 4通道：深度图(1ch) + 法向量图(3ch) |
-| **Backbone** | ConvNeXt 系列 / ResNet 系列 |
-| **融合方式** | 双向 Cross-Attention |
-| **参数量** | ~51M（ConvNeXt Small） |
-| **适用场景** | 需要法向量信息的场景 |
+| `f_t`, `f_e` | 保留两个分支各自的形态表征 |
+| `abs(f_t - f_e)` | 显式表示跨结构差异 |
+| `f_t * f_e` | 表示对应维度上的共同响应 |
 
-**代码位置**：[model.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\model.py#L471-L585)
+融合向量进入 MLP 分类头：
 
-### 2. SiameseMatchNet（v4 轻量架构）
+```text
+z --> Linear(512) --> LayerNorm --> GELU --> Dropout(0.1)
+  --> Linear(128) --> LayerNorm --> GELU --> Dropout(0.1)
+  --> Linear(1) --> logit
+```
 
-| 特性 | 说明 |
+最终通过 sigmoid 将 logit 转换为匹配概率。
+
+### 2.4 架构示意
+
+```text
+Metric-preserving depth projections
+
+ Tooth [B,1,224,224]                         Eden [B,1,224,224]
+          |                                           |
+          v                                           v
+ Independent ResNet50                         Independent ResNet50
+          |                                           |
+          v                                           v
+        GAP                                         GAP
+          |                                           |
+         f_t                                         f_e
+           \                                         /
+            \---------------------------------------/
+                             |
+                             v
+           [f_t, f_e, |f_t - f_e|, f_t * f_e]
+                             |
+                             v
+                       MLP [512, 128]
+                             |
+                             v
+                      match probability
+```
+
+## 3. 模型与消融变体
+
+### 3.1 实际使用的深度图模型
+
+| 配置 | 实现文件 | 目的 |
+|------|----------|------|
+| **Selected IndepSiamese, no explicit scale feature** | [`kfold_train_no_scale_feat.py`](./kfold_train_no_scale_feat.py) | 当前主模型；保留图像绝对尺度，不输入 6 维尺度向量 |
+| IndepSiamese with explicit scale feature | [`kfold_train_scale_feat.py`](./kfold_train_scale_feat.py) | 检验显式尺度向量是否有帮助 |
+| No tooth absolute scale | [`kfold_train_no_scale_preserve.py`](./kfold_train_no_scale_preserve.py) | 将牙列前景标准化到画布占比 `0.85`，检验牙列绝对尺度的重要性 |
+| 2-way fusion | [`kfold_train_siamese_2way.py`](./kfold_train_siamese_2way.py) | 仅拼接 `[f_t, f_e]`，移除差值与乘积特征 |
+| ConcatClassifier / SharedSiamese | [`kfold_train_baselines.py`](./kfold_train_baselines.py) | 结构 baseline |
+
+### 3.2 四通道 Cross-Attention 实现
+
+[`model.py`](./model.py) 与 [`dataset.py`](./dataset.py) 还保留了早期 ToothMatchNet 实现：
+
+```text
+depth + normal map (4 channels)
+        --> 4-to-3 InputAdapter
+        --> branch backbones
+        --> Cross-Attention fusion
+        --> classification head
+```
+
+这套实现不是 `Data_20260527` 比较表中的最终选中模型。与之配套的 [`train.py`](./train.py) 和 [`predict.py`](./predict.py) 应视为四通道架构入口，不应直接用于加载当前深度图 K-fold 模型的 checkpoint。
+
+## 4. Scale Feature 与绝对尺度消融
+
+### 4.1 显式 Scale Feature 版本
+
+[`kfold_train_scale_feat.py`](./kfold_train_scale_feat.py) 计算并输入 6 维尺度特征：
+
+| 维度 | 定义 |
 |------|------|
-| **输入** | 1通道：深度图 |
-| **Backbone** | ResNet 系列 / ConvNeXt 系列 |
-| **融合方式** | 直接特征比较（差值+乘积） |
-| **参数量** | ~25M（不共享）/ ~12M（共享） |
-| **适用场景** | 小样本匹配任务、计算资源受限 |
+| 1 | `log(tooth_scale)` |
+| 2 | `log(eden_scale)` |
+| 3 | `log(tooth_scale / eden_scale)` |
+| 4 | `log(tooth_foreground_ratio)` |
+| 5 | `log(eden_foreground_ratio)` |
+| 6 | `log(tooth_foreground_ratio / eden_foreground_ratio)` |
 
-**优势**：
-- 避免了 Cross-Attention 均值池化坍塌问题
-- 直接编码"哪里不同"和"哪里相似"
-- GlobalAvgPool 保留更多空间信息
+该变体继续保留图像内的物理尺度，同时向分类头显式提供尺度统计量。
 
-**代码位置**：[kfold_train_only_depth.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\kfold_train_only_depth.py#L250-L327)
+### 4.2 当前主模型为什么没有显式 Scale Feature
 
----
+[`kfold_train_no_scale_feat.py`](./kfold_train_no_scale_feat.py) 使用完全相同的 metric-preserving 图像输入与四路融合，仅令 `scale_dim=0`。它的 F1 为 `0.7107`，高于显式尺度版本的 `0.6889`。
 
-## 数据输入
+因此当前结论不是“尺度不重要”，而是：
 
-### 输入格式
+> 保留在投影图中的绝对尺度有益；额外手工拼接尺度向量没有带来额外收益。
 
-#### ToothMatchNet（4通道）
-```
-tooth_img:  [B, 4, H, W]   # 深度(1) + 法向量(3)
-eden_img:   [B, 4, H, W]   # 深度(1) + 法向量(3)
-```
+### 4.3 移除牙列绝对尺度的版本
 
-#### SiameseMatchNet（1通道）
-```
-tooth_img:  [B, 1, H, W]   # 深度图（灰度）
-eden_img:   [B, 1, H, W]   # 深度图（灰度）
-scale_feature: [B, 6]       # 尺度特征（可选）
+[`kfold_train_no_scale_preserve.py`](./kfold_train_no_scale_preserve.py) 不是简单删除 scale vector，而是改变牙列图像预处理：
+
+```text
+tooth foreground crop --> resize to canonical occupancy = 0.85
+edentulous projection --> keep metric canvas
 ```
 
-### Scale Feature（尺度特征）
+该操作使牙列分支不再携带原始前景绝对大小线索。其 F1 降至 `0.6629`，相较主模型下降 `0.0477`，为保留牙列绝对尺度提供实验支持。
 
-6维尺度特征编码图像缩放比例信息：
+## 5. 最新实验结果
 
-| 索引 | 特征 | 含义 |
-|------|------|------|
-| 0 | log(tooth_scale) | 牙列图像缩放比例 |
-| 1 | log(eden_scale) | 牙颌图像缩放比例 |
-| 2 | log(tooth_scale / eden_scale) | 相对缩放比例 |
-| 3 | log(tooth_fg_ratio) | 牙列前景占比 |
-| 4 | log(eden_fg_ratio) | 牙颌前景占比 |
-| 5 | log(tooth_fg_ratio / eden_fg_ratio) | 相对前景占比 |
+结果文件位于 [`../Data_20260527/`](../Data_20260527/)；表中数值来自对应的 `summary_*.json`。
 
----
+| 类型 | 模型配置 | 显式尺度特征 | Mean F1 | Std | 相对主模型 |
+|------|----------|--------------|---------|-----|------------|
+| Selected model | Independent Siamese, four-way fusion, metric-preserving images | No | **0.7107** | 0.0218 | - |
+| Ablation | Independent Siamese, 2-way fusion | No | 0.7105 | 0.0281 | -0.0002 |
+| Ablation | Independent Siamese with explicit scale vector | Yes | 0.6889 | 0.0183 | -0.0217 |
+| Baseline | ConcatClassifier | No | 0.6850 | 0.0123 | -0.0256 |
+| Ablation | Remove tooth absolute scale, occupancy = 0.85 | No | 0.6629 | 0.0360 | -0.0477 |
+| Baseline | Shared Siamese | No | 0.6429 | 0.0413 | -0.0677 |
 
-## 数据增强策略
+主模型与 2-way fusion 的均值非常接近，因此“差值/乘积融合明显优于二路融合”的论断不应过度扩大；当前更稳妥的表述是，四路融合取得最高平均 F1，并作为最终配置。相比之下，移除牙列绝对尺度和共享编码器都造成了清晰的性能下降。
 
-数据增强针对两个分支的不同特性分别设计：
+## 6. 数据与训练设置
 
-### 牙列（Tooth）分支
+### 6.1 数据组织
 
-| 增强方式 | 参数 | 说明 |
-|----------|------|------|
-| 水平翻转 | 50% | U形对称，允许水平镜像 |
-| 垂直翻转 | 0% | U形开口方向固定，禁止 |
-| 旋转 | ±10° | 小角度调整 |
-| 尺度抖动 | 15% | 模拟不同牙弓大小 |
-| 颜色抖动 | 亮度20%，对比度20% | 模拟不同光照 |
+深度图 K-fold 脚本使用以下结构：
 
-### 牙颌（Eden）分支
-
-| 增强方式 | 参数 | 说明 |
-|----------|------|------|
-| 水平翻转 | 50% | 任意方向 |
-| 垂直翻转 | 50% | 任意方向 |
-| 旋转 | ±180° | 全角度旋转 |
-| 尺度抖动 | 15% | 模拟不同牙弓大小 |
-| 颜色抖动 | 亮度20%，对比度20% | 模拟不同光照 |
-
-**代码位置**：[kfold_train_only_depth.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\kfold_train_only_depth.py#L88-L125)
-
----
-
-## 训练策略
-
-### 优化器配置
-
-- **算法**：AdamW
-- **学习率**：3e-4（head + fusion + adapter）
-- **Backbone 学习率**：3e-5（主学习率 × 0.1）
-- **权重衰减**：1e-2
-
-### 学习率调度
-
-| 阶段 | 策略 |
-|------|------|
-| 前 5 个 epoch | Linear warmup |
-| 后续 | Cosine annealing |
-
-### K-Fold 交叉验证
-
-- **默认**：5折交叉验证
-- **验证指标**：F1 Score（主要选择依据）
-- **早停**：patience = 30 epochs
-
-### 冻结策略（可选）
-
-```
-前 10 个 epoch：冻结 Backbone，仅训练：
-  - InputAdapter (4ch→3ch)
-  - Cross-Attention Fusion
-  - Classification Head
-
-后续 epoch：解冻 Backbone，微调全部参数
+```text
+MatchingData/
+|-- labels.csv                 # sample_id, split, label
+|-- train/
+|   |-- sample_xxxx/
+|   |   |-- *_tooth_depth.png
+|   |   `-- *_eden_depth.png
+|   `-- ...
+|-- val/
+`-- test/
 ```
 
----
+默认情况下，实验脚本仅从 `train` split 构建 K-fold 数据集；使用 `--use-all-splits` 才会合并其他 split。最新实验日志显示，在缺失投影图的样本被跳过后，进入 5-fold 评估的有效样本数为 `718`。
 
-## 损失函数
+### 6.2 数据增强
 
-### Focal Loss + BCE
+训练集在两个分支上使用不同增强，验证集不使用增强：
 
-```
-Loss = -α * (1 - p)^γ * log(p)   (正样本)
-       -(1-α) * p^γ * log(1 - p)  (负样本)
-```
+| 分支 | 旋转 | 水平翻转 | 垂直翻转 | 尺度抖动 | 灰度亮度/对比度 |
+|------|------|----------|----------|----------|-----------------|
+| Tooth | `+/-10` degrees | `0.5` | `0.0` | `+/-15%` | `+/-20%` |
+| Eden | `+/-180` degrees | `0.5` | `0.5` | `+/-15%` | `+/-20%` |
 
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| α (alpha) | 0.25 | 正样本权重 |
-| γ (gamma) | 2.0 | 聚焦难样本 |
-| label_smoothing | 0.05 | 标签平滑 |
+### 6.3 训练配置
 
-**代码位置**：[losses.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\losses.py)（如存在）
+| 项目 | 最新实验设置 |
+|------|--------------|
+| Backbone | ResNet50, ImageNet pretrained |
+| Branch sharing | False |
+| Input size | `224 x 224`, single-channel |
+| Folds | 5-fold stratified cross-validation |
+| Epochs | 100 |
+| Batch size | 16 |
+| Optimizer | AdamW |
+| Head learning rate | `3e-4` |
+| Backbone learning rate | `3e-5` |
+| Weight decay | `1e-2` |
+| Warmup | 5 epochs |
+| Scheduler | Cosine annealing after warmup |
+| Early stopping | 30 epochs without improved validation F1 |
+| Head hidden layers | `[512, 128]` |
+| Head dropout | `0.1` |
+| Random seed | 42 |
 
----
+### 6.4 损失与选择指标
 
-## 技术规格
+深度图实验通过 [`losses.py`](./losses.py) 使用 `BCEFocalLoss`：
 
-### 支持的 Backbone
-
-| 类别 | 模型 | 特征维度 | 预训练 |
-|------|------|----------|--------|
-| **ResNet** | resnet18 | 512 | ✓ |
-| | resnet34 | 512 | ✓ |
-| | resnet50 | 2048 | ✓ |
-| | resnet101 | 2048 | ✓ |
-| **ConvNeXt** | convnext_tiny | 768 | ✓ |
-| | convnext_small | 768 | ✓ |
-| | convnext_base | 1024 | ✓ |
-| | convnext_large | 1536 | ✓ |
-
-### 参数量对比
-
-| 模型 | Backbone | 融合方式 | 参数量 |
-|------|----------|----------|--------|
-| ToothMatchNet | ConvNeXt-Small | Cross-Attention | ~51M |
-| SiameseMatchNet | ResNet50 | 特征比较 | ~25M |
-| SiameseMatchNet | ResNet50 | 特征比较（共享） | ~12M |
-
-### 训练配置
-
-| 配置项 | 默认值 |
-|--------|--------|
-| 图像尺寸 | 224 × 224 |
-| 批次大小 | 16 |
-| 最大轮数 | 100（K-Fold）/ 150（标准） |
-| 随机种子 | 42 |
-| 混合精度 | 启用（AMP） |
-| 梯度裁剪 | max_norm = 1.0 |
-
-**配置文件位置**：[config.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\config.py)
-
----
-
-## 文件结构
-
-```
-ToothMatchNet/
-├── MatchingModel/
-│   ├── model.py                    # ToothMatchNet（Cross-Attention）
-│   ├── kfold_train_only_depth.py  # SiameseMatchNet（K-Fold 训练）
-│   ├── test_kfold_siamese.py      # 模型测试脚本
-│   ├── interactive_test.py         # 交互式测试
-│   ├── config.py                   # 全局配置
-│   ├── losses.py                   # 损失函数
-│   ├── utils.py                    # 工具函数
-│   ├── dataset.py                  # 数据集定义
-│   ├── preprocessing.py           # 数据预处理
-│   └── TRAINING_GUIDE.md           # 训练指南
-├── MatchingData/
-│   ├── labels.csv                  # 标签文件
-│   ├── train/                      # 训练数据
-│   ├── val/                        # 验证数据
-│   └── test/                       # 测试数据
-└── MatchingCheckpoints/
-    ├── KFold_Siamese_v1/           # 训练输出
-    │   ├── train.log
-    │   ├── summary.json
-    │   ├── fold_1/
-    │   │   ├── best_model.pth
-    │   │   └── train.log
-    │   └── ...
-    └── ...
+```text
+loss = 0.5 * LabelSmoothedBCE + 0.5 * FocalLoss
 ```
 
----
+其中训练脚本将 `focal_alpha` 设置为 `0.5`，`gamma=2.0` 与 `label_smoothing=0.05` 沿用配置默认值，并按每个训练 fold 的正负比例设置 `pos_weight`。模型选择依据为验证集 F1。
 
-## 快速开始
+## 7. 运行入口
 
-### 训练 SiameseMatchNet
+以下命令均从项目根目录 `ToothMatchNet/` 执行。
+
+### 7.1 当前主模型
 
 ```bash
-cd MatchingModel
-
-# 标准训练
-python kfold_train_only_depth.py \
-    --output-dir ../MatchingCheckpoints/KFold_Siamese_v1 \
-    --backbone resnet50 \
-    --batch-size 16
-
-# 服务器后台训练
-nohup python kfold_train_only_depth.py \
-    --output-dir ../MatchingCheckpoints/KFold_Siamese_0507 \
-    > ../MatchingCheckpoints/KFold_Siamese_0507/output.log 2>&1 &
+python MatchingModel/kfold_train_no_scale_feat.py \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/KFold_NoScaleFeat \
+  --backbone resnet50 \
+  --epochs 100 \
+  --batch-size 16
 ```
 
-### 测试模型
+### 7.2 显式尺度特征对照
 
 ```bash
-# 列出可用模型
-python test_kfold_siamese.py --list
-
-# 集成测试
-python test_kfold_siamese.py \
-    --kfold-dir KFold_Siamese_v1 \
-    --ensemble \
-    --split test
+python MatchingModel/kfold_train_scale_feat.py \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/KFold_WithScaleFeat \
+  --backbone resnet50 \
+  --epochs 100 \
+  --batch-size 16
 ```
 
----
+### 7.3 移除牙列绝对尺度消融
 
-## 参考资料
+```bash
+python MatchingModel/kfold_train_no_scale_preserve.py \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/KFold_NoScalePreserve \
+  --tooth-canonical-occupancy 0.85 \
+  --backbone resnet50 \
+  --epochs 100 \
+  --batch-size 16
+```
 
-- **模型实现**：[model.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\model.py)
-- **Siamese 实现**：[kfold_train_only_depth.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\kfold_train_only_depth.py)
-- **配置文件**：[config.py](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\config.py)
-- **训练指南**：[TRAINING_GUIDE.md](file:///d:\四川大学\大创\ToothMatchNet\MatchingModel\TRAINING_GUIDE.md)
+### 7.4 Baselines
+
+```bash
+python MatchingModel/kfold_train_baselines.py \
+  --model concat \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/Baseline_Concat
+
+python MatchingModel/kfold_train_baselines.py \
+  --model shared_siamese \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/Baseline_SharedSiamese
+```
+
+### 7.5 二路融合消融
+
+```bash
+python MatchingModel/kfold_train_siamese_2way.py \
+  --data-dir MatchingData \
+  --output-dir MatchingCheckpoints/KFold_Siamese2Way \
+  --backbone resnet50
+```
+
+每个 K-fold 训练脚本会在指定输出目录下生成：
+
+```text
+output_dir/
+|-- train.log
+|-- summary.json
+|-- fold_1/best_model.pth
+|-- fold_1/train.log
+`-- ...
+```
+
+## 8. 代码文件说明
+
+| 文件 | 当前作用 |
+|------|----------|
+| [`kfold_train_no_scale_feat.py`](./kfold_train_no_scale_feat.py) | 论文选中的深度图主模型训练入口 |
+| [`kfold_train_scale_feat.py`](./kfold_train_scale_feat.py) | 显式尺度特征对照 |
+| [`kfold_train_no_scale_preserve.py`](./kfold_train_no_scale_preserve.py) | 移除牙列绝对尺度消融 |
+| [`kfold_train_siamese_2way.py`](./kfold_train_siamese_2way.py) | 二路融合消融 |
+| [`kfold_train_baselines.py`](./kfold_train_baselines.py) | Concat 与 Shared Siamese baselines |
+| [`losses.py`](./losses.py) | BCE/Focal 组合损失实现 |
+| [`utils.py`](./utils.py) | 日志、调度器、checkpoint 等共用辅助函数 |
+| [`model.py`](./model.py) | 早期四通道 Cross-Attention 网络实现 |
+| [`dataset.py`](./dataset.py) | 与四通道网络对应的数据集实现 |
+| [`train.py`](./train.py), [`predict.py`](./predict.py) | 四通道网络的训练与推理入口 |
+
+## 9. 与几何验证的关系
+
+模型输出的是学习得到的匹配概率，不能单独说明预测具有可解释的临床几何合理性。项目根目录的 [`../几何验证方案.md`](../%E5%87%A0%E4%BD%95%E9%AA%8C%E8%AF%81%E6%96%B9%E6%A1%88.md) 设计了独立的投影标记与几何测量流程，用于在匹配预测之后检查牙弓曲线、牙槽嵴曲线、中线和前方参考线的一致性。
+
+因此当前整体流程应理解为：
+
+```text
+metric-preserving orthographic projection
+        --> depth-image Siamese matching prediction
+        --> independent geometry-based reliability verification
+```
+
+几何验证是后验可靠性分析，不参与当前网络训练，也不应被表述为提升模型 F1 的训练模块。
