@@ -1,0 +1,530 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{SimSun}{\setCJKmainfont{SimSun}}{\setCJKmainfont{Microsoft YaHei}}
+\IfFontExistsTF{Microsoft YaHei}{\setCJKsansfont{Microsoft YaHei}}{}
+\graphicspath{{./}}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{基于度量深度图与事后几何验证的有牙列--无牙颌计算匹配}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Aochu ZHANG}
+\IEEEauthorblockA{\textit{School of Software} \\
+\textit{Sichuan University}\\
+Chengdu, China \\
+acworld2004@163.com}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Pengfei LI}
+\IEEEauthorblockA{\textit{School of Software} \\
+\textit{Sichuan University}\\
+Chengdu, China \\
+m15555292520@163.com}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Yuchen MAO}
+\IEEEauthorblockA{\textit{School of Software} \\
+\textit{Sichuan University}\\
+Chengdu, China \\
+2036852470@qq.com}
+}
+
+\maketitle
+
+\begin{abstract}
+数字义齿流程需要在有牙牙弓与无牙颌之间进行可复现的几何评估，但这一跨结构匹配问题在计算牙科建模中仍缺少系统研究。本文提出一个面向软件实现的深度匹配框架，用于构造配对层面的几何相容性判断，并配套一个独立的事后验证协议。首先，预训练的 ToothGroupNetwork 模型分割有牙结构；随后由预处理参考点建立咬合平面坐标系，渲染保留绝对解剖尺度的度量正交深度图。之后，独立分支 Siamese 网络在构造配对协议下预测成对相容性。与推理过程分离的是，人工标注的牙弓/牙槽嵴曲线、中线和前方参考线仅在推理后用于刚性配准和曲线一致性分析，不作为网络输入、损失或标签。在 718 个可用构造配对的内部分层五折交叉验证中，所选模型取得 $0.7107\pm0.0218$ 的平均 F1 和 0.6031 的特异度，优于早期融合和共享分支基线。显式尺度特征注入和牙齿尺度归一化分别使 F1 降至 0.6889 和 0.6629。在 925 个已标注投影配对上，基于面积的曲线差异是最具信息量的事后几何线索。
+\end{abstract}
+
+\begin{IEEEkeywords}
+数字牙科，计算牙科建模，三维牙科模型分析，几何感知匹配，Siamese 网络，可解释医疗人工智能
+\end{IEEEkeywords}
+
+\section{引言}
+
+随着三维口腔扫描、锥形束 CT（CBCT）和深度学习的发展，数字牙科与计算机辅助修复技术快速推进。在全口义齿修复和无牙颌重建中，有牙牙弓与无牙颌解剖结构之间的对应关系对义齿设计和咬合重建具有重要意义。从计算角度看，这形成了一个跨结构匹配问题：两种不同的解剖表达需要在缺少直接牙齿到牙齿对应的情况下进行比较。目前临床工作流仍高度依赖人工目测评估，主观性较强，也难以标准化。
+
+近期牙科人工智能研究主要集中在牙齿分割、牙科疾病检测和解剖分类等任务。ToothNet、ToothGroupNetwork 等深度学习框架已经在牙齿实例分割和三维牙面分析上取得较好表现。然而，现有方法很少处理有牙结构与无牙结构之间的跨结构匹配。与常规医学图像分类相比，有牙列--无牙颌匹配更具挑战性，原因包括显著的解剖差异、缺失牙结构、几何变异以及缺少显式点级对应。
+
+现有基于图像的匹配方法还存在一个重要局限：临床有意义的几何信息容易丢失。大多数深度学习流程会把图像缩放或归一化为尺度不变表达，这对一般视觉识别是合适的，但不适合修复牙科应用。在牙科修复中，绝对解剖尺度、牙弓宽度、中线对齐和切牙位置关系都是判断有牙结构与无牙结构相容性的关键几何线索。忽略这些几何先验可能降低自动匹配输出的可解释性，并限制其临床合理性。
+
+为应对这些问题，本文构建了一个面向有牙列--无牙颌匹配的计算框架，并结合基于几何的验证协议。预训练 ToothGroupNetwork 模型从三维口腔模型中分割有牙结构。预处理参考点用于建立咬合平面坐标系，并在保留绝对解剖尺度的前提下渲染正交深度图。Siamese 网络利用这些度量投影预测构造配对层面的几何相容性。为增强可解释性，独立验证模块在推理后使用人工标注的牙弓/牙槽嵴曲线、中线和前方参考线。蓝线与绿线用于定义审核中的刚性对齐，红色结构曲线用于事后几何测量。因此，该系统定位为一个可复现的几何分析软件流程，而不是独立临床决策系统。
+
+本文主要贡献如下：
+
+\begin{itemize}
+\item 将有牙列--无牙颌对应形式化为一个构造式跨结构几何匹配问题，可在公开三维牙科模型资源上进行计算评估。
+\item 提出一种平面对齐的正交投影策略，在保留绝对解剖尺度信息的同时，为深度匹配提供一致的深度图表达。
+\item 定义一个独立的几何验证协议，在不向网络提供输入、损失或标签的前提下生成事后结构一致性线索。
+\item 通过受控五折比较评估分支共享、特征融合、显式尺度特征注入和牙齿尺度归一化，为这一研究不足的匹配任务提供初步基准式分析。
+\end{itemize}
+
+\section{相关工作}
+
+深度学习在牙科领域的重要性不断提升，但稳健验证和临床有意义的解释仍是开放问题 \cite{schwendicke2020ai}。现有牙科 AI 研究主要处理单一口腔结构内部的牙齿分割和解剖分析。例如 ToothNet 用于 CBCT 牙齿实例分割 \cite{cui2019toothnet}，其他 CBCT 分割网络包括 \cite{chen2023ctaunet,kim2023dhunet,dou2022tsdnet}，牙科研究模型的距离图像分割见 \cite{kondo2004range}，TSegNet 用于三维牙科模型 \cite{tsegnet2021}，3DTeethSeg'22 基准则包含获胜的三维牙面分割方案 ToothGroupNetwork \cite{teeth3dseg2023}。这些方法提供了有价值的预处理工具，但并不直接处理有牙到无牙的跨结构匹配。
+
+牙弓几何也已在正畸学和三维牙科生物识别中得到研究。牙弓曲率模型可量化正常咬合 \cite{alharbi2008arch}；三维牙科生物识别系统通过对齐和匹配牙列模型实现身份识别 \cite{zhong2013dentalbiometrics}，或从有牙扫描中提取姿态不变的牙弓特征 \cite{zhong2021arch,zhang2023transformerarch}。这些研究比较的是可比的有牙结构。相比之下，本文任务比较有牙与无牙解剖结构，其中一侧缺少牙齿，无法获得直接的牙级对应。近期点云牙科生物识别工作也进一步说明，三维配准特征对牙科身份识别具有价值 \cite{zhou2024digitalbiometrics}。
+
+医学图像匹配和度量学习提供了相关计算工具。MIND 和 VoxelMorph 等配准方法面向同一解剖结构内的多模态或可变形对齐 \cite{mind2012,voxelmorph2019}，近期 MR--US 描述子学习稀疏跨模态对应 \cite{mrus2026}，Siamese/对比学习长期用于相似性估计 \cite{chopra2005similarity,hadsell2006drlim}。在数字义齿流程中，CAD/CAM 协议越来越强调保存数字记录并支持虚拟排牙 \cite{bidra2013cadcam,srinivasan2021cadcam,digitalworkflow2025,denturecase2025,singledenture2023}，但几何相容性审核仍主要依赖人工。医学 XAI 文献也提醒我们，事后解释应支持而非取代专家审核 \cite{tjoa2021xai,ghassemi2021falsehope}。因此，本文将深度匹配与独立几何审核协议分离。
+
+\section{方法}
+\subsection{总体框架}
+
+如图~\ref{fig:framework} 所示，所提框架被组织为一个可复现的计算流程，包括两个相互分离的组成部分：深度匹配流程和独立验证流程。匹配流程分割有牙结构，利用预处理参考点将两个模型对齐到咬合平面坐标系，渲染度量正交深度图，并用 Siamese 网络预测相容性。验证流程被刻意从模型训练和图像生成中分离出来：它仅在导出的投影上使用标注的红色结构曲线和蓝/绿色参考线进行事后几何审核。这些验证标注从不作为网络输入、损失或训练标签。
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.98\linewidth]{framework.png}}
+\caption{所提出的计算式深度匹配与事后几何验证框架概览。}
+    \label{fig:framework}
+\end{figure}
+
+\subsection{牙齿分割}
+\label{sec:segmentation}
+
+输入为一组三角网格三维口腔模型：有牙牙弓 $\mathcal{M}_d$ 和无牙颌 $\mathcal{M}_e$。对于有牙模型，本文以即插即用方式使用与 3DTeethSeg'22 \cite{teeth3dseg2023} 相关的公开 ToothGroupNetwork 实现，采用发布的预训练权重，且不在本文数据集上微调。预测的牙齿实例为咬合平面估计提供边界和质心。无牙颌不含牙齿，因此其剩余牙槽嵴网格直接进入对齐流程。
+
+\begin{figure}[t]
+    \centering
+    \begin{minipage}[t]{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig2a_original_mesh.png}
+        {\footnotesize (a)}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig2b_segmented_mesh.png}
+        {\footnotesize (b)}
+    \end{minipage}
+    \caption{有牙网格预处理。(a) 原始扫描。(b) ToothGroupNetwork 分割结果。}
+    \label{fig:segmentation}
+\end{figure}
+
+\subsection{咬合平面对齐}
+\label{sec:alignment}
+
+为减少任意扫描姿态的影响，同时保留解剖尺寸，渲染流程会为每个三维模型建立一个咬合投影平面。令 $\mathcal{P}_{occ}$ 表示拟合平面，其单位法向为 $\mathbf{z}_{w}$。在模型上指定两个有序的前后向预处理参考点 $\mathbf{p}_{a}$ 和 $\mathbf{p}_{p}$。二者方向被投影到 $\mathcal{P}_{occ}$ 上，以确定平面内方向：
+\begin{equation}
+\mathbf{y}_{w} =
+\frac{(\mathbf{p}_{p}-\mathbf{p}_{a}) -
+\langle \mathbf{p}_{p}-\mathbf{p}_{a},\mathbf{z}_{w}\rangle\mathbf{z}_{w}}
+{\left\|(\mathbf{p}_{p}-\mathbf{p}_{a}) -
+\langle \mathbf{p}_{p}-\mathbf{p}_{a},\mathbf{z}_{w}\rangle\mathbf{z}_{w}\right\|},
+\quad
+\mathbf{x}_{w} = \mathbf{y}_{w} \times \mathbf{z}_{w}.
+\end{equation}
+所得旋转为正交投影建立一致视角：
+\begin{equation}
+\mathbf{v}' = \mathbf{R}_{w}(\mathbf{v} - \mathbf{c}), \qquad
+\mathbf{R}_{w}=[\mathbf{x}_{w},\mathbf{y}_{w},\mathbf{z}_{w}]^{\top},
+\end{equation}
+其中 $\mathbf{c}$ 表示渲染器使用的网格中心。该变换为刚性变换；不施加任何与解剖结构相关的放大或归一化。上述预处理参考点只定义投影姿态，不提供配对标签或基于曲线的相容性测量。对于 Sec.~\ref{sec:verification} 中的独立验证分析，后续标注的中线和前方参考线提供共同的二维比较坐标系。
+
+\subsection{正交深度投影}
+\label{sec:projection}
+
+完成对齐后，三维网格被投影为二维深度图。不同于会丢弃真实比例的常规透视渲染或图像缩放流程，本文采用显式保留绝对解剖尺度的正交投影策略。
+
+\paragraph{保留度量的正交投影。}
+对于规范坐标系中的变换后顶点 $\mathbf{v}' = (x', y', z')^{\top}$，向 $XY$ 平面（垂直于咬合面法向 $\mathbf{z}_{w}$）进行正交投影得到二维度量坐标：
+\begin{equation}
+u = x', \quad v = y', \quad z_{\text{depth}} = z'.
+\end{equation}
+为保持固定的物理到像素比例，本文采用统一比例因子 $s = 20\,\text{pixels/mm}$，在不进行样本相关缩放的情况下将度量坐标映射到图像坐标：
+\begin{equation}
+\tilde{u} = s \cdot u, \quad \tilde{v} = s \cdot v.
+\end{equation}
+因此，无论模型尺寸或扫描设备如何，口腔内 $1\,\text{mm}$ 的物理距离始终在深度图中对应 20 个像素。
+
+\paragraph{固定度量视场。}
+导出的正交可视化采用固定分辨率 $1920\times1920$ 像素和固定比例 $20\,\text{pixels/mm}$。因此，正方形视场的物理边长为
+\begin{equation}
+L_{\text{fov}} = \frac{1920}{20} = 96\,\text{mm}.
+\end{equation}
+每个模型被居中放置在渲染窗口中，同时保留共同的度量标定。因而，物理尺寸更大的结构会占据更多像素。事后验证步骤只根据标注参考线执行二维刚性对齐，不对任何一幅投影进行重缩放。
+
+\paragraph{深度表示。}
+投影后的表面深度存储在正交图像平面中，并作为单通道网络输入。训练时，每个导出的投影都由同一确定性预处理规则读取：先保持长宽比进行统一缩放，再进行零填充。该共同下采样会改变 CNN 看到的像素间距，但不会施加样本相关的前景归一化；较大的解剖结构仍会占据画布中更大的比例。因此，导出投影中编码的空间比例仍可被匹配网络利用，而额外显式尺度特征的作用可在消融实验中单独检验。代表性度量深度图见图~\ref{fig:depthmaps}。
+
+\begin{figure}[t]
+    \centering
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig4a_tooth_depth.png}
+        \small (a) 有牙牙弓深度图（$1920\times1920$ 像素，$1\,\text{mm}=20\,\text{px}$）。
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{fig4b_eden_depth.png}
+        \small (b) 对应无牙颌深度图，采用相同度量尺度。
+    \end{minipage}
+    \caption{保留绝对解剖尺度的正交深度投影。(a) 有牙深度图。(b) 以相同物理到像素比例导出的无牙深度图。}
+    \label{fig:depthmaps}
+\end{figure}
+
+\subsection{Siamese 匹配网络}
+\label{sec:siamese}
+
+给定 Sec.~\ref{sec:projection} 中生成的一对正交深度图 $(I_t, I_e)$，其中 $I_t$ 和 $I_e$ 分别对应有牙牙弓和无牙颌，匹配网络预测相容性分数 $s \in [0,1]$。当 $s > 0.5$ 时，表示在实验配对构造协议下该配对相容；当 $s \le 0.5$ 时，表示不相容。由于公开数据实验并未提供患者互斥的身份验证设置，该分数被解释为几何相容性，而不是患者身份识别。
+
+\paragraph{训练监督。}
+标签 $y_i \in \{0,1\}$ 表示由公开有牙和无牙三维模型构造出的相容与不相容配对。人工几何验证标注保留给事后分析使用，不用于生成网络输入、损失或标签。
+
+\paragraph{网络结构。}
+本文采用双分支 Siamese 结构，并为两个解剖域设置\emph{独立}卷积骨干。经验上，共享有牙和无牙分支权重会施加不理想的归纳偏置：有牙深度图呈现固定的 U 形方向（开口朝后），而无牙颌可能以任意旋转出现。独立骨干允许每个分支针对其域特定外观进行专门化，同时学习用于跨结构比较的共同嵌入空间。
+
+形式上，令 $\phi_t(\cdot; \theta_t)$ 和 $\phi_e(\cdot; \theta_e)$ 分别表示有牙与无牙骨干网络（默认 ResNet-50）。由于实验使用单通道深度图，ResNet 的第一层卷积被替换为随机初始化的单通道 stem，其余骨干层使用 ImageNet 预训练权重初始化。全局平均池化（GAP）将空间特征图压缩为紧凑向量：
+\begin{equation}
+\mathbf{f}_t = \text{GAP}\bigl(\phi_t(I_t; \theta_t)\bigr), \quad
+\mathbf{f}_e = \text{GAP}\bigl(\phi_e(I_e; \theta_e)\bigr),
+\end{equation}
+其中 $\mathbf{f}_t, \mathbf{f}_e \in \mathbb{R}^d$，对于 ResNet-50 有 $d=2048$。
+
+为显式编码相似性与差异性线索，本文将原始向量、绝对差和逐元素乘积拼接得到分支特征融合表示：
+\begin{equation}
+\mathbf{g} = \bigl[\,\mathbf{f}_t;\; \mathbf{f}_e;\; |\mathbf{f}_t - \mathbf{f}_e|;\; \mathbf{f}_t \odot \mathbf{f}_e\,\bigr] \in \mathbb{R}^{4d}.
+\end{equation}
+融合表示 $\mathbf{g}$ 输入到两层 MLP 分类头 $\psi(\cdot; \theta_h)$，隐层维度为 $[512, 128]$，dropout 为 $0.1$，输出的 logit 经 sigmoid 函数压缩为：
+\begin{equation}
+s = \sigma\bigl(\psi(\mathbf{g}; \theta_h)\bigr).
+\end{equation}
+所选配置只使用由深度图得到的表示 $\mathbf{g}$；分类头不拼接单独计算的尺度特征向量。该显式向量的贡献在 Sec.~\ref{sec:ablation} 的消融实验中检验。
+
+\paragraph{损失函数。}
+由于正负配对不均衡，训练采用标签平滑二元交叉熵和 focal loss 的加权组合：
+\begin{equation}
+\mathcal{L} = 0.5\,\mathcal{L}_{\mathrm{BCE}}^{\mathrm{LS}}
+ + 0.5\,\mathcal{L}_{\mathrm{focal}},
+\end{equation}
+其中 $\mathcal{L}_{\mathrm{BCE}}^{\mathrm{LS}}$ 使用标签平滑 $\epsilon=0.05$，$\mathcal{L}_{\mathrm{focal}}$ 使用 $\alpha=0.5$ 和 $\gamma=2.0$。该形式在保持梯度稳定的同时强调困难样本。
+
+\paragraph{训练策略。}
+网络在五折交叉验证下训练，以评估有限构造配对数据集。每一折使用 AdamW 优化器，并采用解耦学习率：MLP 头的学习率为 $3\times10^{-4}$，单通道 stem 与其余骨干参数的学习率为 $3\times10^{-5}$（即头部学习率的 $0.1\times$）。学习率计划包括 5 个 epoch 的线性 warmup，随后进行余弦退火。当验证 F1 连续 30 个 epoch 不再提升时提前停止。批大小为 16，每折最大 epoch 数为 100，所有报告实验使用随机种子 42。每折采用取得最高验证 F1 的 checkpoint 作为折级结果。
+
+\paragraph{解剖感知数据增强。}
+数据增强根据各分支的解剖特征分别设计。对于有牙分支，以概率 $0.5$ 进行水平翻转（利用牙弓对称性），但禁止垂直翻转以保持固定 U 形方向。小角度旋转（$\pm 10^{\circ}$）和尺度扰动（$\pm 15\%$）用于模拟轻微姿态和尺寸变化。对于无牙分支，由于无牙颌缺少方向性标志，允许完整 $360^{\circ}$ 旋转增强，并允许水平和垂直翻转。两分支均施加相同的光度扰动（亮度与对比度最高 $20\%$），以提升对扫描不一致性的鲁棒性。所有几何增强仅在训练期间使用；验证和事后验证均使用上述固定度量投影。
+
+\subsection{基于几何的可靠性验证}
+\label{sec:verification}
+
+验证模块被设计为事后几何一致性分析，而不是额外分类器。它使用与 Sec.~\ref{sec:projection} 中相同度量尺度导出的标注正交可视化。对于有牙投影，红色标注曲线表示牙弓，蓝线表示解剖中线，绿线表示前方切牙切缘切线。对于无牙投影，红色曲线表示剩余牙槽嵴嵴顶，蓝线表示中线，绿线表示在现实尺度中位于切牙乳突向前约 8 mm 处的前方参考线，用于代表可能的切牙位置。图~\ref{fig:geometry_protocol} 展示了验证协议中的标注线索、对齐后的红色曲线以及面积--距离差异测量。子图 (a) 与 (b) 显示在相同度量画布上，因此其前景尺寸差异反映的是保留的绝对解剖比例，而非独立视觉归一化。
+
+\begin{figure*}[!t]
+    \centering
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \IfFileExists{fig5a_dentate_marked.png}
+        {\includegraphics[width=\linewidth,height=0.30\textheight,keepaspectratio]{fig5a_dentate_marked.png}}
+        {\fbox{\parbox[c][0.68\linewidth][c]{0.92\linewidth}{\centering Fig.~5(a)}}}
+        {\footnotesize (a)}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \IfFileExists{fig5b_edentulous_marked.png}
+        {\includegraphics[width=\linewidth,height=0.30\textheight,keepaspectratio]{fig5b_edentulous_marked.png}}
+        {\fbox{\parbox[c][0.68\linewidth][c]{0.92\linewidth}{\centering Fig.~5(b)}}}
+        {\footnotesize (b)}
+    \end{minipage}
+    \par\medskip
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \IfFileExists{fig5c_aligned_curves.png}
+        {\includegraphics[width=\linewidth,height=0.30\textheight,keepaspectratio]{fig5c_aligned_curves.png}}
+        {\fbox{\parbox[c][0.68\linewidth][c]{0.92\linewidth}{\centering Fig.~5(c)}}}
+        {\footnotesize (c)}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \IfFileExists{fig5d_area_hd95.png}
+        {\includegraphics[width=\linewidth,height=0.30\textheight,keepaspectratio]{fig5d_area_hd95.png}}
+        {\fbox{\parbox[c][0.68\linewidth][c]{0.92\linewidth}{\centering Fig.~5(d)}}}
+        {\footnotesize (d)}
+    \end{minipage}
+    \caption{基于几何的可靠性验证。(a) 标注牙弓曲线、中线和前方切牙切线的有牙投影。(b) 标注剩余牙槽嵴嵴顶、中线和前方参考线的无牙投影；该前方参考线位于切牙乳突向前约 8 mm 处，作为可能切牙位置线索。子图 (a) 与 (b) 位于相同度量画布上，尺寸差异因此反映保留的绝对解剖比例。(c) 刚性参考对齐后的红色曲线。(d) 用于事后几何审核的基于面积的宽度包络差异和局部距离测量。}
+    \label{fig:geometry_protocol}
+\end{figure*}
+
+\paragraph{刚性参考对齐。}
+令 $\ell_b$ 表示蓝色中线，$\ell_g$ 表示绿色前方参考线。二者交点定义原点 $\mathbf{o}_{2D}$，中线方向定义单位轴 $\mathbf{e}_y$，与其垂直的单位轴 $\mathbf{e}_x$ 补全二维参考坐标系。每个标注点 $\mathbf{q}$ 通过下式转换为度量坐标：
+\begin{equation}
+\widehat{\mathbf{q}} =
+\frac{1}{s}
+\begin{bmatrix}
+(\mathbf{q}-\mathbf{o}_{2D})^{\top}\mathbf{e}_x \\
+(\mathbf{q}-\mathbf{o}_{2D})^{\top}\mathbf{e}_y
+\end{bmatrix},
+\qquad s=20\,\text{pixels/mm}.
+\end{equation}
+该操作只使用旋转和平移。特别地，不允许各向同性或非刚性缩放，因此观察到的牙弓宽度差异会保留为可测量的解剖差异。
+
+\paragraph{基于曲线的一致性测量。}
+由于中线和绿色参考线本身用于定义对齐，它们的残余对齐误差不作为相容性证据。相反，定量验证主要基于两条红色曲线。给定对齐后的有牙曲线 $C_t$ 和剩余牙槽嵴曲线 $C_e$，首先测量对称 Chamfer 距离：
+\begin{equation}
+d_{\mathrm{CD}} = \frac{1}{2}\bigl(d(C_t,C_e)+d(C_e,C_t)\bigr),
+\end{equation}
+其中
+\begin{equation}
+d(A,B)=\frac{1}{|A|}\sum_{\mathbf{a}\in A}
+\min_{\mathbf{b}\in B}\|\mathbf{a}-\mathbf{b}\|_2,
+\end{equation}
+并使用第 95 百分位 Hausdorff 距离 $d_{\mathrm{HD95}}$ 以降低孤立标注异常点的影响。真正的最大最近曲线距离 $d_{\max}$ 也被记录为极端局部不一致的保守警示指标，但它不作为主要连续评分，因为单个标注异常点可能主导该值。
+
+为捕获整体形状不匹配，本文沿共同前后向范围计算类似面积的宽度包络差异。对每个有效截面 $y$，令 $x_t^-(y)$ 和 $x_t^+(y)$ 分别表示有牙曲线的左右边界，并定义 $W_t(y)=x_t^+(y)-x_t^-(y)$。无牙宽度 $W_e(y)$ 以同样方式定义。累积宽度不匹配为
+\begin{equation}
+A_W=\int_{Y}\left|W_t(y)-W_e(y)\right|\,dy,
+\end{equation}
+其归一化形式为
+\begin{equation}
+A_N=\frac{A_W}{(x_{\max}-x_{\min})(y_{\max}-y_{\min})}.
+\end{equation}
+该面积项避免将牙弓和剩余牙槽嵴视为同一条解剖曲线；它衡量的是二者支撑包络是否具有相容的宽度分布。
+
+最后，本文报告支撑越界比例。设容许边界为 $m$，当有牙曲线在任一侧超出牙槽嵴包络超过 $m$ 时，该截面被标记为越界。越界截面数与有效截面数之比记为 $R_{\mathrm{out}}$。由于投影尺度固定且在验证期间不被优化，这些测量具有可解释性。
+
+\paragraph{可靠性分析。}
+几何测量被视作事后合理性证据，而不是第二个分类器。若网络概率较高但红色曲线差异较大，则该样本被视为模型--几何不一致案例并进入审核。在本文已标注配对分析中，各指标按构造相容/不相容标签报告，以识别可解释几何信号。
+
+\section{实验}
+
+\subsection{数据集与实验设置}
+
+本文使用的有牙与无牙网格来自公开三维牙科模型资源 \cite{teeth3dseg2023,ncmi2023}，并由此构造相容和不相容配对以进行监督学习。可用配对表包含 1,160 个候选配对，由 91 个有牙模型和 146 个可处理无牙模型标识符组成。对于每个无牙模型，配对清单记录了一个或多个被视为相容候选的有牙牙弓，以及一个或多个被视为不匹配的有牙牙弓。因此，$y=1$ 表示经整理的无牙--有牙候选配对，$y=0$ 表示经整理的不匹配配对；该标签不是患者身份标签。可用实验清单未定义患者互斥队列。因此，实验被评估为配对层面的几何相容性分类，而不是主体身份验证、未见模型泛化或外部临床验证。
+
+学习实验使用配对清单中的训练部分。排除 3 条缺少所需深度投影的记录后，剩余 718 个配对：340 个相容配对和 378 个不相容配对（阳性比例 47.4\%）。在配对条目上执行带打乱的分层五折交叉验证，随机种子为 42；不对有牙或无牙模型标识符施加分组约束。因此，同一源模型可能通过不同配对出现在不同折中。前三折包含 574/144 个训练/验证配对，后两折包含 575/143 个训练/验证配对。验证图像不使用增强。所报告分类结果因此是构造配对上的内部配对级交叉验证结果，而不是患者互斥或外部临床测试队列结果。
+
+事后几何分析使用一个单独的标注投影配对清单，其中包含 Sec.~\ref{sec:verification} 所需的红/蓝/绿标注。该清单包含 925 个可处理配对，仅用于总结几何审核线索；它不用于训练 Siamese 网络或选择其 checkpoint。718 个学习配对与 925 个标注投影配对之间的差异反映了两个实验清单中深度图输入与标注验证投影的可用性差异。
+
+不拼接尺度特征向量的所选配置使用大小调整为 $224\times224$ 的深度输入、两个独立预训练 ResNet-50 分支、四路特征融合 $[\mathbf{f}_t;\mathbf{f}_e;|\mathbf{f}_t-\mathbf{f}_e|;\mathbf{f}_t\odot\mathbf{f}_e]$，以及带 dropout 0.1 的两层 MLP 头（[512, 128]）。训练使用 AdamW（分类头学习率 $3\times10^{-4}$，骨干学习率 $3\times10^{-5}$）、权重衰减 $10^{-2}$、批大小 16、五个 warmup epoch 后余弦衰减，以及 Sec.~\ref{sec:siamese} 中描述的 BCE--focal 组合损失。决策阈值为 0.5。表~\ref{tab:baseline} 和表~\ref{tab:ablation} 在每折由验证 F1 选择的 checkpoint 上平均指标。两个结构基线使用相同数据划分，也不拼接显式尺度特征向量。显式尺度特征实验仅在消融研究中报告。
+
+\subsection{结构比较}
+\label{sec:architecture}
+
+为考察匹配结构的影响，本文在有牙列--无牙颌相容性任务上，将不拼接尺度特征向量的所选 IndependentSiamese 配置与两个基线结构进行比较：
+
+\begin{itemize}
+    \item \textbf{ConcatClassifier：} 单分支基线，直接沿通道维度拼接两幅深度图（$1+1=2$ 通道），输入单个 ResNet-50 骨干后接 MLP 分类器。这代表最简单的“早期融合”方法，不进行显式跨图像特征比较。
+    \item \textbf{SharedSiamese：} 两分支共享骨干权重的 Siamese 网络。两幅深度图由同一个 ResNet-50 处理，所得特征通过拼接、绝对差和逐元素乘积融合。
+    \item \textbf{IndependentSiamese（所选）：} 双分支结构，有牙与无牙分支使用\emph{独立}骨干，随后使用相同的四路特征融合和 MLP 头，且不拼接尺度特征向量。
+\end{itemize}
+
+表~\ref{tab:baseline} 报告匹配设置下的五折比较。全阳性规则在观察到的阳性率下取得 0.6427 的 F1，但特异度为 0，因此本文同时报告准确率和特异度。
+
+\begin{table}[t]
+\caption{无显式尺度特征向量时的结构比较（718 个配对上的分层五折交叉验证）。}
+    \label{tab:baseline}
+    \begin{center}
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|c|}
+        \hline
+        \textbf{方法} & \textbf{F1（均值$\pm$标准差）} & \textbf{准确率} & \textbf{特异度} & \textbf{参数量} \\
+        \hline
+        全阳性规则 & 0.6427 & 0.4735 & 0.0000 & -- \\
+        \hline
+        ConcatClassifier & $0.6850\pm0.0123$ & 0.6390 & 0.4705 & 24.6M \\
+        \hline
+        SharedSiamese & $0.6429\pm0.0413$ & 0.5528 & 0.2846 & 27.8M \\
+        \hline
+        \textbf{IndependentSiamese} & $\mathbf{0.7107\pm0.0218}$ & \textbf{0.6934} & \textbf{0.6031} & 51.3M \\
+        \hline
+    \end{tabular}
+    \end{center}
+\end{table}
+
+\paragraph{分析。}
+IndependentSiamese 在匹配结构中取得最高平均 F1 和特异度。它在五折中的四折超过 ConcatClassifier，并在所有折中超过 SharedSiamese，支持将独立域特定编码器作为参考配置。由于独立模型的参数量也高于基线，该结果应被解释为构造配对数据集上的匹配交叉验证模型选择证据，而不是外部临床泛化的证明。
+
+\begin{figure*}[t]
+    \centering
+    \begin{minipage}[t]{0.245\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.135\textheight,keepaspectratio]{fig6a_tp_sample1139.png}
+        {\footnotesize (a) TP, $s=0.7749$}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.245\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.135\textheight,keepaspectratio]{fig6b_tn_sample0229.png}
+        {\footnotesize (b) TN, $s=0.1136$}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.245\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.135\textheight,keepaspectratio]{fig6c_fp_sample0044.png}
+        {\footnotesize (c) FP, $s=0.6988$}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.245\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.135\textheight,keepaspectratio]{fig6d_fn_sample1328.png}
+        {\footnotesize (d) FN, $s=0.3445$}
+    \end{minipage}
+    \caption{刚性参考对齐后的定性预测示例：真阳性、真阴性、假阳性和假阴性案例。}
+    \label{fig:qualitative_matching}
+\end{figure*}
+
+\subsection{消融研究}
+\label{sec:ablation}
+
+参考 IndependentSiamese 使用四路融合，且不拼接尺度特征向量。表~\ref{tab:ablation} 将该设置与加入六维显式尺度特征向量、归一化牙齿前景尺寸以去除绝对尺度线索，以及仅保留两路特征拼接的设置进行比较。在去尺度实验中，牙齿前景被归一化到占画布 85\%，而无牙度量画布保持不变。
+
+\begin{table}[t]
+    \caption{独立分支模型的消融结果（五折交叉验证）。}
+    \label{tab:ablation}
+    \begin{center}
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{变体} & \textbf{F1（均值$\pm$标准差）} & $\boldsymbol{\Delta}$\textbf{F1} & \textbf{特异度} \\
+        \hline
+        + 显式尺度特征向量 & $0.6889\pm0.0183$ & $-0.0217$ & 0.4282 \\
+        \hline
+        牙齿尺度归一化 & $0.6629\pm0.0360$ & $-0.0477$ & 0.2496 \\
+        \hline
+        两路融合 $[\mathbf{f}_t;\mathbf{f}_e]$ & $0.7105\pm0.0281$ & $-0.0002$ & 0.5563 \\
+        \hline
+        \textbf{参考（四路，无 SF）} & $\mathbf{0.7107\pm0.0218}$ & -- & \textbf{0.6031} \\
+        \hline
+    \end{tabular}
+    \end{center}
+\end{table}
+
+\paragraph{分析。}
+无尺度特征设置相比显式尺度特征变体将平均 F1 提高 0.0217；牙齿尺度归一化则使 F1 下降 0.0477，并将特异度从 0.6031 降至 0.2496。这些结果支持在深度图表达中保留绝对尺度。四路融合与两路拼接在 F1 上几乎持平（0.7107 对 0.7105），但由于四路融合具有更高特异度，本文保留四路融合。
+
+\subsection{可靠性分析}
+
+可靠性分析在标注投影配对清单上进行，采用 Sec.~\ref{sec:verification} 中的度量测量。全部 925 个可用标注配对均被成功处理，包括 443 个构造相容配对和 482 个构造不相容配对。表~\ref{tab:geometry} 报告按标签分层的几何测量。所有度量 AUC 均按较低几何误差对应相容类的方向计算。
+
+\begin{table}[t]
+    \caption{925 个标注投影配对上的事后几何测量。较低指标值表示更接近的几何一致性。}
+    \label{tab:geometry}
+    \begin{center}
+    \scriptsize
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{指标} & \textbf{相容均值} & \textbf{不相容均值} & \textbf{AUC} \\
+        \hline
+        $A_W$ (mm$^2$) & 151.8 & 181.1 & \textbf{0.5866} \\
+        \hline
+        $A_N$ & 0.0832 & 0.0961 & 0.5662 \\
+        \hline
+        $d_{\mathrm{HD95}}$ (mm) & 6.78 & 6.89 & 0.5377 \\
+        \hline
+        $d_{\max}$ (mm) & 8.07 & 8.25 & 0.5305 \\
+        \hline
+        $R_{\mathrm{out}}$ & 0.764 & 0.761 & 0.5015 \\
+        \hline
+    \end{tabular}
+    \end{center}
+\end{table}
+
+基于面积的差异提供了最清晰的区分，不相容配对表现出更大的平均宽度包络不匹配（181.1 相比 151.8 mm$^2$）。这种区分仍然有限，局部距离测量的判别性较弱，支撑越界比例也不能区分标签。因此，几何模块更适合作为审核信号，而不是相容性的独立分类器。
+
+\section{讨论}
+
+本文定位为数字牙科中的软件和医疗 AI 研究。该框架将异质三维牙科网格转换为度量深度图配对，学习构造相容性分数，并报告独立几何审核线索。因此，它应被解释为一个计算分析流程，而不是临床处方。不同于比较可比有牙记录的三维牙科生物识别研究 \cite{zhong2021arch,zhang2023transformerarch}，本文设置比较的是没有直接牙级对应的有牙与无牙结构。
+
+消融结果表明，在深度图画布中保留绝对尺度是有益的：牙齿尺度归一化会降低 F1 和特异度，而拼接一个小型手工尺度向量并未带来提升。事后几何模块应被理解为审核证据，而不是第二个分类器。其基于面积的差异是最强几何线索，但 AUC 仍然有限，因为红色牙弓/牙槽嵴曲线只捕获了修复相容性的一部分。
+
+本文主要局限包括使用构造配对标签、采用内部交叉验证而非患者互斥外部测试，以及缺少重复标注分析。未来工作应结合更大的多源数据集、重复临床标注、不确定性估计，并在数字义齿工作流中开展前瞻性评估 \cite{srinivasan2021cadcam,digitalworkflow2025}。
+
+\section{结论}
+
+本文提出一个有牙列--无牙颌匹配计算框架，将度量标定的正交深度投影与事后几何验证结合，用于构造配对层面的相容性分析。在 718 个可用配对上，不拼接尺度特征向量的独立分支 Siamese 模型在所有评估变体中取得最佳平均 F1（$0.7107$）和特异度（0.6031）。消融实验显示，显式尺度特征注入和牙齿尺度归一化都会降低性能，支持使用保留绝对尺度的深度图。在 925 个标注配对上，基于面积的曲线差异是最具信息量的几何审核线索，而最大距离和支撑越界测量更适合作为案例审核描述符。临床部署或诊断解释之前，仍需要锁定测试集评估、重复标注分析和外部临床测试。
+
+\begin{thebibliography}{99}
+
+\bibitem{schwendicke2020ai}
+F. Schwendicke, W. Samek, and J. Krois, ``Artificial intelligence in dentistry: Chances and challenges,'' \emph{J. Dent. Res.}, vol. 99, no. 7, pp. 769--774, Jul. 2020, doi: 10.1177/0022034520915714.
+
+\bibitem{cui2019toothnet}
+Z. Cui, C. Li, and W. Wang, ``ToothNet: Automatic tooth instance segmentation and identification from cone beam CT images,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, Long Beach, CA, USA, Jun. 2019, pp. 6368--6377, doi: 10.1109/CVPR.2019.00653.
+
+\bibitem{chen2023ctaunet}
+Z. Chen, S. Chen, and F. Hu, ``CTA-UNet: CNN-transformer architecture UNet for dental CBCT images segmentation,'' \emph{Phys. Med. Biol.}, vol. 68, no. 17, Art. no. 175042, Aug. 2023, doi: 10.1088/1361-6560/acf026.
+
+\bibitem{kim2023dhunet}
+S. Kim, I.-S. Song, and S.~J. Baek, ``Automatic segmentation of internal tooth structure from CBCT images using hierarchical deep learning,'' in \emph{Proc. Int. Conf. Med. Image Comput. Comput.-Assist. Intervent. (MICCAI)}, ser. Lecture Notes in Computer Science, vol. 14222, 2023, pp. 703--713, doi: 10.1007/978-3-031-43898-1\_67.
+
+\bibitem{dou2022tsdnet}
+W. Dou, S. Gao, D. Mao, H. Dai, C. Zhang, and Y. Zhou, ``Tooth instance segmentation based on capturing dependencies and receptive field adjustment in cone beam computed tomography,'' \emph{Comput. Animat. Virtual Worlds}, vol. 33, no. 5, Art. no. e2100, Sep. 2022, doi: 10.1002/cav.2100.
+
+\bibitem{kondo2004range}
+T. Kondo, S.~H. Ong, and K.~W.~C. Foong, ``Tooth segmentation of dental study models using range images,'' \emph{IEEE Trans. Med. Imag.}, vol. 23, no. 3, pp. 350--362, Mar. 2004, doi: 10.1109/TMI.2004.824235.
+
+\bibitem{tsegnet2021}
+Z. Cui, C. Li, N. Chen, G. Wei, R. Chen, Y. Zhou, D. Shen, and W. Wang, ``TSegNet: An efficient and accurate tooth segmentation network on 3D dental model,'' \emph{Med. Image Anal.}, vol. 69, Art. no. 101949, Apr. 2021, doi: 10.1016/j.media.2020.101949.
+
+\bibitem{teeth3dseg2023}
+A. Ben-Hamadou \emph{et al.}, ``3DTeethSeg'22: 3D teeth scan segmentation and labeling challenge,'' \emph{arXiv preprint arXiv:2305.18277}, 2023, doi: 10.48550/arXiv.2305.18277.
+
+\bibitem{mind2012}
+M.~P. Heinrich, M. Jenkinson, M. Bhushan, T. Matin, F.~V. Gleeson, S.~M. Brady, and J.~A. Schnabel, ``MIND: Modality independent neighbourhood descriptor for multi-modal deformable registration,'' \emph{Med. Image Anal.}, vol. 16, no. 7, pp. 1423--1435, Oct. 2012, doi: 10.1016/j.media.2012.05.008.
+
+\bibitem{voxelmorph2019}
+G. Balakrishnan, A. Zhao, M.~R. Sabuncu, J. Guttag, and A.~V. Dalca, ``VoxelMorph: A learning framework for deformable medical image registration,'' \emph{IEEE Trans. Med. Imag.}, vol. 38, no. 8, pp. 1788--1800, Aug. 2019, doi: 10.1109/TMI.2019.2897538.
+
+\bibitem{mrus2026}
+D. Morozov, R. Dorent, and N. Haouchine, ``A 3D cross-modal keypoint descriptor for MR-US matching and registration,'' \emph{IEEE Trans. Med. Imag.}, early access, 2026, doi: 10.1109/TMI.2026.3680352.
+
+\bibitem{chopra2005similarity}
+S. Chopra, R. Hadsell, and Y. LeCun, ``Learning a similarity metric discriminatively, with application to face verification,'' in \emph{Proc. IEEE Comput. Soc. Conf. Comput. Vis. Pattern Recognit. (CVPR)}, San Diego, CA, USA, Jun. 2005, vol. 1, pp. 539--546, doi: 10.1109/CVPR.2005.202.
+
+\bibitem{hadsell2006drlim}
+R. Hadsell, S. Chopra, and Y. LeCun, ``Dimensionality reduction by learning an invariant mapping,'' in \emph{Proc. IEEE Comput. Soc. Conf. Comput. Vis. Pattern Recognit. (CVPR)}, New York, NY, USA, Jun. 2006, vol. 2, pp. 1735--1742, doi: 10.1109/CVPR.2006.100.
+
+\bibitem{alharbi2008arch}
+S. AlHarbi, E.~A. Alkofide, and A. AlMadi, ``Mathematical analyses of dental arch curvature in normal occlusion,'' \emph{Angle Orthod.}, vol. 78, no. 2, pp. 281--287, Mar. 2008, doi: 10.2319/121806-516.1.
+
+\bibitem{zhong2013dentalbiometrics}
+X. Zhong, D. Yu, Y.~S. Wong, T. Sim, W.~F. Lu, K.~W.~C. Foong, and H.~L. Cheng, ``3D dental biometrics: Alignment and matching of dental casts for human identification,'' \emph{Comput. Ind.}, vol. 64, no. 9, pp. 1355--1370, Dec. 2013, doi: 10.1016/j.compind.2013.06.005.
+
+\bibitem{zhong2021arch}
+X. Zhong and Z. Zhang, ``3D dental biometrics: Automatic pose-invariant dental arch extraction and matching,'' in \emph{Proc. 25th Int. Conf. Pattern Recognit. (ICPR)}, Milan, Italy, Jan. 2021, pp. 6524--6530, doi: 10.1109/ICPR48806.2021.9412829.
+
+\bibitem{zhang2023transformerarch}
+Z. Zhang and X. Zhong, ``3D dental biometrics: Transformer-based dental arch extraction and matching,'' in \emph{Proc. IEEE Conf. Artif. Intell. (CAI)}, Santa Clara, CA, USA, Jun. 2023, pp. 139--140, doi: 10.1109/CAI54212.2023.00067.
+
+\bibitem{zhou2024digitalbiometrics}
+Y. Zhou, L. Yuan, Y. Li, and J. Yu, ``Digital dental biometrics for human identification based on automated 3D point cloud feature extraction and registration,'' \emph{Bioengineering}, vol. 11, no. 9, Art. no. 873, Aug. 2024, doi: 10.3390/bioengineering11090873.
+
+\bibitem{tjoa2021xai}
+E. Tjoa and C. Guan, ``A survey on explainable artificial intelligence (XAI): Toward medical XAI,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 11, pp. 4793--4813, Nov. 2021, doi: 10.1109/TNNLS.2020.3027314.
+
+\bibitem{ghassemi2021falsehope}
+M. Ghassemi, L. Oakden-Rayner, and A.~L. Beam, ``The false hope of current approaches to explainable artificial intelligence in health care,'' \emph{Lancet Digit. Health}, vol. 3, no. 11, pp. e745--e750, Nov. 2021, doi: 10.1016/S2589-7500(21)00208-9.
+
+\bibitem{bidra2013cadcam}
+A.~S. Bidra, T.~D. Taylor, and J.~R. Agar, ``Computer-aided technology for fabricating complete dentures: Systematic review of historical background, current status, and future perspectives,'' \emph{J. Prosthet. Dent.}, vol. 109, no. 6, pp. 361--366, Jun. 2013, doi: 10.1016/S0022-3913(13)60318-2.
+
+\bibitem{srinivasan2021cadcam}
+M. Srinivasan, P. Kamnoedboon, G. McKenna, L. Angst, M. Schimmel, M. {\"O}zcan, and F. M{\"u}ller, ``CAD-CAM removable complete dentures: A systematic review and meta-analysis of trueness of fit, biocompatibility, mechanical properties, surface characteristics, color stability, time-cost analysis, clinical and patient-reported outcomes,'' \emph{J. Dent.}, vol. 113, Art. no. 103777, Oct. 2021, doi: 10.1016/j.jdent.2021.103777.
+
+\bibitem{digitalworkflow2025}
+J. Abduo and V. Rasaie, ``Digital workflows in prosthodontics,'' \emph{Aust. Dent. J.}, vol. 70, suppl. 1, pp. S146--S158, Dec. 2025, doi: 10.1111/adj.70005.
+
+\bibitem{denturecase2025}
+C.~R. Luna-Dom\'{\i}nguez \emph{et al.}, ``Clinical implementation of a fully digital workflow for the fabrication of a maxillary complete denture: A case report,'' \emph{Dent. J.}, vol. 13, no. 11, Art. no. 524, Nov. 2025, doi: 10.3390/dj13110524.
+
+\bibitem{singledenture2023}
+Y. Yang, X. Zhu, Z. Wang, X. Liu, J. Tan, and Y. Wang, ``A digital workflow for single complete denture using a multi-functional diagnostic denture,'' \emph{J. Dent. Sci.}, vol. 18, no. 2, pp. 889--892, Apr. 2023, doi: 10.1016/j.jds.2022.09.015.
+
+\bibitem{ncmi2023}
+National Population Health Science Data Center, ``Public dataset of edentulous jaw models,'' dataset, 2023, CSTR: 17970.11.A00EX.202309.79.V1.0-V1.0. [Online]. Available:
+\url{https://www.ncmi.cn/phda/dataDetails.html?type=project_data&id=CSTR:17970.11.A00EX.202309.79.V1.0-V1.0}.
+Accessed: May 28, 2026.
+
+\end{thebibliography}
+
+\end{document}

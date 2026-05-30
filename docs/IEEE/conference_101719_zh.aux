@@ -1,0 +1,100 @@
+\relax 
+\citation{schwendicke2020ai}
+\citation{cui2019toothnet}
+\citation{chen2023ctaunet,kim2023dhunet,dou2022tsdnet}
+\citation{kondo2004range}
+\citation{tsegnet2021}
+\citation{teeth3dseg2023}
+\citation{alharbi2008arch}
+\citation{zhong2013dentalbiometrics}
+\citation{zhong2021arch,zhang2023transformerarch}
+\citation{zhou2024digitalbiometrics}
+\citation{mind2012,voxelmorph2019}
+\citation{mrus2026}
+\citation{chopra2005similarity,hadsell2006drlim}
+\citation{bidra2013cadcam,srinivasan2021cadcam,digitalworkflow2025,denturecase2025,singledenture2023}
+\citation{tjoa2021xai,ghassemi2021falsehope}
+\@writefile{toc}{\contentsline {section}{\numberline {I}引言}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {II}相关工作}{1}{}\protected@file@percent }
+\citation{teeth3dseg2023}
+\@writefile{toc}{\contentsline {section}{\numberline {III}方法}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}总体框架}{2}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces 所提出的计算式深度匹配与事后几何验证框架概览。}}{2}{}\protected@file@percent }
+\newlabel{fig:framework}{{1}{2}{}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}牙齿分割}{2}{}\protected@file@percent }
+\newlabel{sec:segmentation}{{\mbox  {III-B}}{2}{}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}咬合平面对齐}{2}{}\protected@file@percent }
+\newlabel{sec:alignment}{{\mbox  {III-C}}{2}{}{subsection.3.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces 有牙网格预处理。(a) 原始扫描。(b) ToothGroupNetwork 分割结果。}}{2}{}\protected@file@percent }
+\newlabel{fig:segmentation}{{2}{2}{}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}正交深度投影}{2}{}\protected@file@percent }
+\newlabel{sec:projection}{{\mbox  {III-D}}{2}{}{subsection.3.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0a}保留度量的正交投影。}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0b}固定度量视场。}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0c}深度表示。}{2}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces 保留绝对解剖尺度的正交深度投影。(a) 有牙深度图。(b) 以相同物理到像素比例导出的无牙深度图。}}{3}{}\protected@file@percent }
+\newlabel{fig:depthmaps}{{3}{3}{}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Siamese 匹配网络}{3}{}\protected@file@percent }
+\newlabel{sec:siamese}{{\mbox  {III-E}}{3}{}{subsection.3.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0a}训练监督。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0b}网络结构。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0c}损失函数。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0d}训练策略。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0e}解剖感知数据增强。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}基于几何的可靠性验证}{3}{}\protected@file@percent }
+\newlabel{sec:verification}{{\mbox  {III-F}}{3}{}{subsection.3.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0a}刚性参考对齐。}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0b}基于曲线的一致性测量。}{3}{}\protected@file@percent }
+\citation{teeth3dseg2023,ncmi2023}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces 基于几何的可靠性验证。(a) 标注牙弓曲线、中线和前方切牙切线的有牙投影。(b) 标注剩余牙槽嵴嵴顶、中线和前方参考线的无牙投影；该前方参考线位于切牙乳突向前约 8 mm 处，作为可能切牙位置线索。子图 (a) 与 (b) 位于相同度量画布上，尺寸差异因此反映保留的绝对解剖比例。(c) 刚性参考对齐后的红色曲线。(d) 用于事后几何审核的基于面积的宽度包络差异和局部距离测量。}}{4}{}\protected@file@percent }
+\newlabel{fig:geometry_protocol}{{4}{4}{}{figure.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0c}可靠性分析。}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}实验}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}数据集与实验设置}{4}{}\protected@file@percent }
+\citation{zhong2021arch,zhang2023transformerarch}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}结构比较}{5}{}\protected@file@percent }
+\newlabel{sec:architecture}{{\mbox  {IV-B}}{5}{}{subsection.4.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0a}分析。}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces 无显式尺度特征向量时的结构比较（718 个配对上的分层五折交叉验证）。}}{5}{}\protected@file@percent }
+\newlabel{tab:baseline}{{I}{5}{}{table.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces 独立分支模型的消融结果（五折交叉验证）。}}{5}{}\protected@file@percent }
+\newlabel{tab:ablation}{{II}{5}{}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}消融研究}{5}{}\protected@file@percent }
+\newlabel{sec:ablation}{{\mbox  {IV-C}}{5}{}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0a}分析。}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}可靠性分析}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {V}讨论}{5}{}\protected@file@percent }
+\citation{srinivasan2021cadcam,digitalworkflow2025}
+\bibcite{schwendicke2020ai}{1}
+\bibcite{cui2019toothnet}{2}
+\bibcite{chen2023ctaunet}{3}
+\bibcite{kim2023dhunet}{4}
+\bibcite{dou2022tsdnet}{5}
+\bibcite{kondo2004range}{6}
+\bibcite{tsegnet2021}{7}
+\bibcite{teeth3dseg2023}{8}
+\bibcite{mind2012}{9}
+\bibcite{voxelmorph2019}{10}
+\bibcite{mrus2026}{11}
+\bibcite{chopra2005similarity}{12}
+\bibcite{hadsell2006drlim}{13}
+\bibcite{alharbi2008arch}{14}
+\bibcite{zhong2013dentalbiometrics}{15}
+\bibcite{zhong2021arch}{16}
+\bibcite{zhang2023transformerarch}{17}
+\bibcite{zhou2024digitalbiometrics}{18}
+\bibcite{tjoa2021xai}{19}
+\bibcite{ghassemi2021falsehope}{20}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces 刚性参考对齐后的定性预测示例：真阳性、真阴性、假阳性和假阴性案例。}}{6}{}\protected@file@percent }
+\newlabel{fig:qualitative_matching}{{5}{6}{}{figure.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces 925 个标注投影配对上的事后几何测量。较低指标值表示更接近的几何一致性。}}{6}{}\protected@file@percent }
+\newlabel{tab:geometry}{{III}{6}{}{table.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}结论}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{References}{6}{}\protected@file@percent }
+\bibcite{bidra2013cadcam}{21}
+\bibcite{srinivasan2021cadcam}{22}
+\bibcite{digitalworkflow2025}{23}
+\bibcite{denturecase2025}{24}
+\bibcite{singledenture2023}{25}
+\bibcite{ncmi2023}{26}
+\gdef \@abspage@last{7}

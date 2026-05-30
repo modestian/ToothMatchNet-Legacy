@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.5.26)  27 MAY 2026 09:45
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.5.26)  30 MAY 2026 19:58
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -115,9 +115,7 @@ LaTeX Font Info:    Font shape `OT1/ptm/bx/it' in size <24> not available
 \IEEEPARstartletwidth=\dimen171
 \c@IEEEbiography=\count289
 \@IEEEtranrubishbin=\box54
-)
-** ATTENTION: Overriding command lockouts (line 2).
-(D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/cite\cite.sty
+) (D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/cite\cite.sty
 LaTeX Info: Redefining \cite on input line 302.
 LaTeX Info: Redefining \nocite on input line 332.
 Package: cite 2015/02/27  v 5.5
@@ -267,6 +265,9 @@ Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1369.
 Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1370.
 Package xcolor Info: Model `Gray' substituted by `gray' on input line 1371.
 Package xcolor Info: Model `wave' substituted by `hsb' on input line 1372.
+) (D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/url\url.sty
+\Urlmuskip=\muskip18
+Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 )
 (D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend
 -pdftex.def
@@ -275,20 +276,20 @@ File: l3backend-pdftex.def 2025-10-09 L3 backend support: PDF output (pdfTeX)
 ) (conference_101719.aux)
 \openout1 = `conference_101719.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 12.
-LaTeX Font Info:    ... okay on input line 12.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 11.
+LaTeX Font Info:    ... okay on input line 11.
 
 -- Lines per column: 56 (exact).
 
@@ -317,31 +318,20 @@ Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
 ys.cfg
 File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 ))
-LaTeX Font Info:    Calculating math sizes for size <11> on input line 29.
-LaTeX Font Info:    Trying to load font information for U+msa on input line 29.
+LaTeX Font Info:    Calculating math sizes for size <11> on input line 34.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 34.
 
 
 (D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 29.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 34.
 
 
 (D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 )
-Underfull \hbox (badness 2809) in paragraph at lines 41--43
-[]\OT1/ptm/b/it/9 Index Terms\OT1/ptm/b/n/9 ---Digital Den-tistry, Den-tal Im-a
-ge Anal-y-sis,
- []
-
-
-Underfull \hbox (badness 6675) in paragraph at lines 48--49
-\OT1/ptm/m/n/10 (3D) oral scan-ning, cone-beam com-puted to-mog-ra-phy
- []
-
-
-Underfull \hbox (badness 3088) in paragraph at lines 52--53
+Underfull \hbox (badness 3088) in paragraph at lines 77--78
 []\OT1/ptm/m/n/10 Another im-por-tant lim-i-ta-tion of ex-ist-ing image-based
  []
 
@@ -350,97 +340,120 @@ s/张傲楚/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}
 
 
 ]
-Underfull \hbox (badness 1609) in paragraph at lines 67--68
-\OT1/ptm/m/n/10 independent-branch con-fig-u-ra-tion ob-tains the high-est
- []
-
-[2]
-Underfull \hbox (badness 10000) in paragraph at lines 87--87
- \OT1/ptm/m/it/10 E. Dig-i-tal Work-flows and Ge-o-met-ric Ver-i-fi-ca-tion in
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 89--90
-[]\OT1/ptm/m/n/10 Digital den-tistry has fun-da-men-tally trans-formed
- []
-
-
-Underfull \hbox (badness 1484) in paragraph at lines 89--90
-\OT1/ptm/m/n/10 prosthodon-tic work-flows, en-abling com-plete dig-i-tal-iza-ti
-on
- []
-
-
-Underfull \hbox (badness 1558) in paragraph at lines 89--90
-\OT1/ptm/m/n/10 from im-pres-sion tak-ing to fi-nal den-ture fab-ri-ca-tion [8]
-.
- []
-
-
-Underfull \hbox (badness 3954) in paragraph at lines 89--90
-\OT1/ptm/m/n/10 oc-clusal val-i-da-tion [9]. How-ever, the es-tab-lish-ment of
- []
-
-
-Underfull \hbox (badness 2828) in paragraph at lines 89--90
-\OT1/ptm/m/n/10 ex-pe-ri-ence and sub-jec-tive vi-sual as-sess-ment [8]. There
- []
-
-<framework.png, id=16, 934.2102pt x 713.5458pt>
+<framework.png, id=12, 743.77875pt x 673.51625pt>
 File: framework.png Graphic file (type png)
 <use framework.png>
-Package pdftex.def Info: framework.png  used on input line 114.
-(pdftex.def)             Requested size: 246.95892pt x 188.62056pt.
-[3 <./framework.png>]
-<fig2a_original_mesh.png, id=26, 1008.76875pt x 855.195pt>
+Package pdftex.def Info: framework.png  used on input line 166.
+(pdftex.def)             Requested size: 246.95892pt x 223.62788pt.
+<fig2a_original_mesh.png, id=14, 1008.76875pt x 855.195pt>
 File: fig2a_original_mesh.png Graphic file (type png)
 <use fig2a_original_mesh.png>
-Package pdftex.def Info: fig2a_original_mesh.png  used on input line 142.
-(pdftex.def)             Requested size: 120.95892pt x 102.54068pt.
-<fig2b_segmented_mesh.png, id=27, 999.735pt x 843.15pt>
+Package pdftex.def Info: fig2a_original_mesh.png  used on input line 190.
+(pdftex.def)             Requested size: 123.48138pt x 104.68074pt.
+<fig2b_segmented_mesh.png, id=15, 999.735pt x 843.15pt>
 File: fig2b_segmented_mesh.png Graphic file (type png)
 <use fig2b_segmented_mesh.png>
-Package pdftex.def Info: fig2b_segmented_mesh.png  used on input line 149.
-(pdftex.def)             Requested size: 120.95892pt x 102.00987pt.
-<fig4a_tooth_depth.png, id=28, 1927.2pt x 1927.2pt>
+Package pdftex.def Info: fig2b_segmented_mesh.png  used on input line 196.
+(pdftex.def)             Requested size: 123.48138pt x 104.13268pt.
+
+[2 <./framework.png>]
+<fig4a_tooth_depth.png, id=24, 1927.2pt x 1927.2pt>
 File: fig4a_tooth_depth.png Graphic file (type png)
 <use fig4a_tooth_depth.png>
-Package pdftex.def Info: fig4a_tooth_depth.png  used on input line 243.
+Package pdftex.def Info: fig4a_tooth_depth.png  used on input line 289.
 (pdftex.def)             Requested size: 120.95892pt x 120.94962pt.
-<fig4b_eden_depth.png, id=29, 1387.584pt x 1387.584pt>
+<fig4b_eden_depth.png, id=25, 1387.584pt x 1387.584pt>
 File: fig4b_eden_depth.png Graphic file (type png)
 <use fig4b_eden_depth.png>
-Package pdftex.def Info: fig4b_eden_depth.png  used on input line 250.
+Package pdftex.def Info: fig4b_eden_depth.png  used on input line 295.
 (pdftex.def)             Requested size: 120.95892pt x 120.93903pt.
- [4 <./fig2a_original_mesh.png> <./fig2b_segmented_mesh.png> <./fig4a_tooth_dep
-th.png (PNG copy)> <./fig4b_eden_depth.png>] [5]
-LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 4
-07.
+ [3 <./fig2a_original_mesh.png> <./fig2b_segmented_mesh.png> <./fig4a_tooth_dep
+th.png (PNG copy)> <./fig4b_eden_depth.png>]
+<fig5a_dentate_marked.png, id=34, 1927.2pt x 1927.2pt>
+File: fig5a_dentate_marked.png Graphic file (type png)
+<use fig5a_dentate_marked.png>
+Package pdftex.def Info: fig5a_dentate_marked.png  used on input line 401.
+(pdftex.def)             Requested size: 201.58269pt x 201.58269pt.
+<fig5b_edentulous_marked.png, id=35, 1445.4pt x 1445.4pt>
+File: fig5b_edentulous_marked.png Graphic file (type png)
+<use fig5b_edentulous_marked.png>
+Package pdftex.def Info: fig5b_edentulous_marked.png  used on input line 409.
+(pdftex.def)             Requested size: 201.58269pt x 201.58269pt.
+<fig5c_aligned_curves.png, id=36, 505.89pt x 505.89pt>
+File: fig5c_aligned_curves.png Graphic file (type png)
+<use fig5c_aligned_curves.png>
+Package pdftex.def Info: fig5c_aligned_curves.png  used on input line 417.
+(pdftex.def)             Requested size: 201.60364pt x 201.60364pt.
+<fig5d_area_hd95.png, id=37, 308.352pt x 294.3798pt>
+File: fig5d_area_hd95.png Graphic file (type png)
+<use fig5d_area_hd95.png>
+Package pdftex.def Info: fig5d_area_hd95.png  used on input line 425.
+(pdftex.def)             Requested size: 211.17279pt x 201.60402pt.
+ [4] [5 <./fig5a_dentate_marked.png (PNG copy)> <./fig5b_edentulous_marked.png>
+ <./fig5c_aligned_curves.png> <./fig5d_area_hd95.png>] [6]
+<fig6a_tp_sample1139.png, id=51, 915.42pt x 915.42pt>
+File: fig6a_tp_sample1139.png Graphic file (type png)
+<use fig6a_tp_sample1139.png>
+Package pdftex.def Info: fig6a_tp_sample1139.png  used on input line 629.
+(pdftex.def)             Requested size: 90.70927pt x 90.70927pt.
+<fig6b_tn_sample0229.png, id=52, 914.41624pt x 915.42pt>
+File: fig6b_tn_sample0229.png Graphic file (type png)
+<use fig6b_tn_sample0229.png>
+Package pdftex.def Info: fig6b_tn_sample0229.png  used on input line 635.
+(pdftex.def)             Requested size: 90.6098pt x 90.70927pt.
+<fig6c_fp_sample0044.png, id=53, 916.42375pt x 915.42pt>
+File: fig6c_fp_sample0044.png Graphic file (type png)
+<use fig6c_fp_sample0044.png>
+Package pdftex.def Info: fig6c_fp_sample0044.png  used on input line 641.
+(pdftex.def)             Requested size: 90.80873pt x 90.70927pt.
+<fig6d_fn_sample1328.png, id=54, 916.42375pt x 916.42375pt>
+File: fig6d_fn_sample1328.png Graphic file (type png)
+<use fig6d_fn_sample1328.png>
+Package pdftex.def Info: fig6d_fn_sample1328.png  used on input line 647.
+(pdftex.def)             Requested size: 90.71085pt x 90.71085pt.
 
-(D:\Users\张傲楚\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1pcr.fd
-File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
-)
-[6]
-Underfull \hbox (badness 1796) in paragraph at lines 600--601
+Underfull \hbox (badness 2538) in paragraph at lines 726--732
+\OT1/ptm/m/n/10 with non-compatible pairs show-ing larger mean width-
+ []
+
+[7]
+Underfull \hbox (badness 1895) in paragraph at lines 832--833
+\OT1/ptm/m/it/8 Learn. Syst.\OT1/ptm/m/n/8 , vol. 32, no. 11, pp. 4793--4813, N
+ov. 2021, doi:
+ []
+
+
+Underfull \hbox (badness 1796) in paragraph at lines 844--845
 []\OT1/ptm/m/n/8 J. Ab-duo and V. Ra-saie, ``Dig-i-tal work-flows in prosthodon
 -tics,''
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 609--611
+Underfull \hbox (badness 10000) in paragraph at lines 853--858
 []\OT1/ptm/m/n/8 National Pop-u-la-tion Health Sci-ence Data Cen-ter, ``Pub-lic
 
  []
 
 
-Underfull \hbox (badness 5189) in paragraph at lines 609--611
-\OT1/ptm/m/n/8 dataset of eden-tu-lous jaw mod-els,'' 2023. [On-line]. Avail-ab
-le:
+Underfull \hbox (badness 10000) in paragraph at lines 853--858
+\OT1/ptm/m/n/8 dataset of eden-tu-lous jaw mod-els,'' dataset, 2023, CSTR:
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 609--611
-\OT1/ptm/m/n/8 https://www.ncmi.cn/phda/dataDetails.html?type=project[]data&
+Underfull \hbox (badness 10000) in paragraph at lines 853--858
+\OT1/ptm/m/n/8 17970.11.A00EX.202309.79.V1.0-V1.0. [On-line]. Avail-able:
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 853--858
+\OT1/ptm/m/n/8 https : / / www . ncmi . cn / phda / dataDetails . html ? type =
+ project[]data & id =
+ []
+
+
+Underfull \hbox (badness 6927) in paragraph at lines 853--858
+\OT1/ptm/m/n/8 CSTR : 17970 . 11 . A00EX . 202309 . 79 . V1 . 0-[]V1 . 0$. Ac-c
+essed: May 28,
  []
 
 
@@ -454,20 +467,21 @@ Before submitting the final camera ready copy, remember to:
  uses only Type 1 fonts and that every step in the generation
  process uses the appropriate paper size.
 
-[7] (conference_101719.aux)
+[8 <./fig6a_tp_sample1139.png> <./fig6b_tn_sample0229.png> <./fig6c_fp_sample00
+44.png> <./fig6d_fn_sample1328.png>] (conference_101719.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
  ) 
 Here is how much of TeX's memory you used:
- 4338 strings out of 467871
- 69080 string characters out of 5416440
- 491777 words of memory out of 5000000
- 33161 multiletter control sequences out of 15000+600000
- 678237 words of font info for 144 fonts, out of 8000000 for 9000
+ 4467 strings out of 467871
+ 71830 string characters out of 5416440
+ 497766 words of memory out of 5000000
+ 33290 multiletter control sequences out of 15000+600000
+ 678662 words of font info for 146 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 57i,14n,65p,1233b,351s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 57i,14n,65p,760b,351s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts
 /cm/cmbx10.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/amsfonts/cm/cmbx7.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fo
@@ -476,23 +490,25 @@ ams/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><D:/Users/张傲楚/AppDat
 a/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi5.pfb><D:/Users/张�
 ��楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.pfb><D
 :/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
-cmmi9.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/
-amsfonts/cm/cmr10.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/t
-ype1/public/amsfonts/cm/cmr7.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiK
-TeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><D:/Users/张傲楚/AppData/Local/P
-rograms/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><D:/Users/张傲楚/Ap
-pData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><D:/Users/
-张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pf
-b><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts
-/symbols/msbm10.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/typ
-e1/urw/courier/ucrr8a.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fon
-ts/type1/urw/times/utmb8a.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX
-/fonts/type1/urw/times/utmbi8a.pfb><D:/Users/张傲楚/AppData/Local/Programs/M
-iKTeX/fonts/type1/urw/times/utmr8a.pfb><D:/Users/张傲楚/AppData/Local/Progra
-ms/MiKTeX/fonts/type1/urw/times/utmri8a.pfb>
-Output written on conference_101719.pdf (7 pages, 2144733 bytes).
+cmmi8.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/
+amsfonts/cm/cmmi9.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/t
+ype1/public/amsfonts/cm/cmr10.pfb><D:/Users/张傲楚/AppData/Local/Programs/Mi
+KTeX/fonts/type1/public/amsfonts/cm/cmr5.pfb><D:/Users/张傲楚/AppData/Local/
+Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr7.pfb><D:/Users/张傲楚/App
+Data/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr8.pfb><D:/Users/�
+�傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><
+D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm
+/cmsy10.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/publi
+c/amsfonts/cm/cmsy7.pfb><D:/Users/张傲楚/AppData/Local/Programs/MiKTeX/fonts
+/type1/public/amsfonts/cm/cmsy9.pfb><D:/Users/张傲楚/AppData/Local/Programs/
+MiKTeX/fonts/type1/public/amsfonts/symbols/msbm10.pfb><D:/Users/张傲楚/AppDa
+ta/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb><D:/Users/张傲楚/A
+ppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmbi8a.pfb><D:/Users/张傲
+楚/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><D:/Users/�
+�傲楚/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb>
+Output written on conference_101719.pdf (8 pages, 5099215 bytes).
 PDF statistics:
- 132 PDF objects out of 1000 (max. 8388607)
+ 157 PDF objects out of 1000 (max. 8388607)
  0 named destinations out of 1000 (max. 500000)
- 26 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 66 words of extra memory for PDF output out of 10000 (max. 10000000)
 

@@ -139,6 +139,8 @@ depth + normal map (4 channels)
 
 这套实现不是 `Data_20260527` 比较表中的最终选中模型。与之配套的 [`train.py`](./train.py) 和 [`predict.py`](./predict.py) 应视为四通道架构入口，不应直接用于加载当前深度图 K-fold 模型的 checkpoint。
 
+当前深度图主模型的推理入口是 [`predict_no_scale_feat.py`](./predict_no_scale_feat.py)。它默认使用无显式 scale feature 的 IndependentSiamese 配置，并加载 `kfold_train_no_scale_feat.py` 生成的 `fold_*/best_model.pth`。
+
 ## 4. Scale Feature 与绝对尺度消融
 
 ### 4.1 显式 Scale Feature 版本
@@ -333,6 +335,7 @@ output_dir/
 | [`kfold_train_baselines.py`](./kfold_train_baselines.py) | Concat 与 Shared Siamese baselines |
 | [`losses.py`](./losses.py) | BCE/Focal 组合损失实现 |
 | [`utils.py`](./utils.py) | 日志、调度器、checkpoint 等共用辅助函数 |
+| [`predict_no_scale_feat.py`](./predict_no_scale_feat.py) | 当前深度图主模型的预测入口，默认无显式 scale feature |
 | [`model.py`](./model.py) | 早期四通道 Cross-Attention 网络实现 |
 | [`dataset.py`](./dataset.py) | 与四通道网络对应的数据集实现 |
 | [`train.py`](./train.py), [`predict.py`](./predict.py) | 四通道网络的训练与推理入口 |

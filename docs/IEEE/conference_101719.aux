@@ -1,69 +1,100 @@
 \relax 
 \@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{}\protected@file@percent }
+\citation{schwendicke2020ai}
 \citation{cui2019toothnet}
-\citation{chen2023ctaunet}
-\citation{kim2023dhunet}
-\citation{dou2022tsdnet}
-\citation{lim2022toothgroupnet}
+\citation{chen2023ctaunet,kim2023dhunet,dou2022tsdnet}
+\citation{kondo2004range}
+\citation{tsegnet2021}
+\citation{teeth3dseg2023}
+\citation{alharbi2008arch}
+\citation{zhong2013dentalbiometrics}
+\citation{zhong2021arch,zhang2023transformerarch}
+\citation{zhou2024digitalbiometrics}
+\citation{mind2012,voxelmorph2019}
 \citation{mrus2026}
-\citation{mrus2026}
-\citation{mrus2026}
-\citation{crossview2023}
-\citation{mrus2026}
+\citation{chopra2005similarity,hadsell2006drlim}
+\citation{bidra2013cadcam,srinivasan2021cadcam,digitalworkflow2025,denturecase2025,singledenture2023}
+\citation{tjoa2021xai,ghassemi2021falsehope}
+\citation{teeth3dseg2023}
 \@writefile{toc}{\contentsline {section}{\numberline {II}Related Work}{2}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Deep Learning in Dental Segmentation and Analysis}{2}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Medical Image Matching and Cross-Modal Correspondence}{2}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-C}}Siamese Networks for Visual Matching}{2}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-D}}Explainable Medical AI}{2}{}\protected@file@percent }
-\citation{digitalworkflow2025}
-\citation{denturecase2025,singledenture2024}
-\citation{denturecase2025}
-\citation{digitalworkflow2025}
-\citation{lim2022toothgroupnet}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-E}}Digital Workflows and Geometric Verification in Prosthodontics}{3}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-F}}Summary and Positioning}{3}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {III}Method}{3}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Overall Framework}{3}{}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces The proposed framework consists of two independent pipelines: (Left) Deep Matching Network for dentate-edentulous correspondence prediction; (Right) Geometry-based Verification Protocol for post-hoc anatomical interpretation. The geometric cues are strictly isolated from the deep network to ensure objective verification.}}{3}{}\protected@file@percent }
-\newlabel{fig:framework}{{1}{3}{}{figure.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Tooth Segmentation}{3}{}\protected@file@percent }
-\newlabel{sec:segmentation}{{\mbox  {III-B}}{3}{}{subsection.3.2}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Tooth segmentation via the pretrained ToothGroupNet model. (a) Raw dentate mesh obtained from intra-oral scanning. (b) Instance segmentation result visualized in MeshLab, where each tooth is assigned a distinct color for subsequent occlusal plane computation.}}{4}{}\protected@file@percent }
-\newlabel{fig:segmentation}{{2}{4}{}{figure.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Occlusal Plane Alignment}{4}{}\protected@file@percent }
-\newlabel{sec:alignment}{{\mbox  {III-C}}{4}{}{subsection.3.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Orthographic Depth Projection}{4}{}\protected@file@percent }
-\newlabel{sec:projection}{{\mbox  {III-D}}{4}{}{subsection.3.4}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Orthographic depth projections with absolute anatomical scale preserved. (a) Dentate depth map. (b) Edentulous depth map exported at the same physical-to-pixel ratio.}}{4}{}\protected@file@percent }
-\newlabel{fig:depthmaps}{{3}{4}{}{figure.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Siamese Matching Network}{4}{}\protected@file@percent }
-\newlabel{sec:siamese}{{\mbox  {III-E}}{4}{}{subsection.3.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}Geometry-based Reliability Verification}{5}{}\protected@file@percent }
-\newlabel{sec:verification}{{\mbox  {III-F}}{5}{}{subsection.3.6}{}}
-\citation{lim2022toothgroupnet,ncmi2023}
+\@writefile{toc}{\contentsline {section}{\numberline {III}Method}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Overall Framework}{2}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Overview of the proposed computational deep matching and post-hoc geometric verification framework.}}{2}{}\protected@file@percent }
+\newlabel{fig:framework}{{1}{2}{}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Tooth Segmentation}{2}{}\protected@file@percent }
+\newlabel{sec:segmentation}{{\mbox  {III-B}}{2}{}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Occlusal Plane Alignment}{2}{}\protected@file@percent }
+\newlabel{sec:alignment}{{\mbox  {III-C}}{2}{}{subsection.3.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Dentate mesh preprocessing. (a) Raw scan. (b) ToothGroupNetwork segmentation.}}{3}{}\protected@file@percent }
+\newlabel{fig:segmentation}{{2}{3}{}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Orthographic Depth Projection}{3}{}\protected@file@percent }
+\newlabel{sec:projection}{{\mbox  {III-D}}{3}{}{subsection.3.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0a}Orthographic projection with metric preservation.}{3}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Orthographic depth projections with absolute anatomical scale preserved. (a) Dentate depth map. (b) Edentulous depth map exported at the same physical-to-pixel ratio.}}{3}{}\protected@file@percent }
+\newlabel{fig:depthmaps}{{3}{3}{}{figure.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0b}Fixed metric field of view.}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-D}0c}Depth representation.}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Siamese Matching Network}{3}{}\protected@file@percent }
+\newlabel{sec:siamese}{{\mbox  {III-E}}{3}{}{subsection.3.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0a}Training supervision.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0b}Architecture.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0c}Loss function.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0d}Training strategy.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-E}0e}Anatomy-aware data augmentation.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}Geometry-based Reliability Verification}{4}{}\protected@file@percent }
+\newlabel{sec:verification}{{\mbox  {III-F}}{4}{}{subsection.3.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0a}Rigid reference alignment.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0b}Curve-based consistency measurements.}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Geometry-based reliability verification. (a) Dentate projection with marked dental arch curve, midline, and anterior incisal tangent. (b) Edentulous projection with residual ridge crest, midline, and anterior reference line placed approximately 8 mm anterior to the incisive papilla as a probable incisal-position cue. Panels (a) and (b) are shown on equal metric canvases; size differences therefore reflect preserved absolute anatomical proportions. (c) Red curves after rigid reference alignment. (d) Area-based width-envelope discrepancy and local distance measurements used for post-hoc geometric review.}}{5}{}\protected@file@percent }
+\newlabel{fig:geometry_protocol}{{4}{5}{}{figure.4}{}}
+\citation{teeth3dseg2023,ncmi2023}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {III-F}0c}Reliability analysis.}{6}{}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {IV}Experiments}{6}{}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Dataset and Experimental Setup}{6}{}\protected@file@percent }
 \@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Architecture comparison without an explicit scale-feature vector (stratified 5-fold CV on 718 pairs).}}{6}{}\protected@file@percent }
 \newlabel{tab:baseline}{{I}{6}{}{table.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Baseline Comparison}{6}{}\protected@file@percent }
-\newlabel{sec:baseline}{{\mbox  {IV-B}}{6}{}{subsection.4.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Ablation Study}{6}{}\protected@file@percent }
-\newlabel{sec:ablation}{{\mbox  {IV-C}}{6}{}{subsection.4.3}{}}
-\bibcite{cui2019toothnet}{1}
-\bibcite{chen2023ctaunet}{2}
-\bibcite{kim2023dhunet}{3}
-\bibcite{dou2022tsdnet}{4}
-\bibcite{lim2022toothgroupnet}{5}
-\bibcite{mrus2026}{6}
-\bibcite{crossview2023}{7}
-\bibcite{digitalworkflow2025}{8}
-\bibcite{denturecase2025}{9}
-\bibcite{singledenture2024}{10}
-\bibcite{ncmi2023}{11}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Architecture Comparison}{6}{}\protected@file@percent }
+\newlabel{sec:architecture}{{\mbox  {IV-B}}{6}{}{subsection.4.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-B}0a}Analysis.}{6}{}\protected@file@percent }
+\citation{zhong2021arch,zhang2023transformerarch}
+\citation{srinivasan2021cadcam,digitalworkflow2025}
+\bibcite{schwendicke2020ai}{1}
+\bibcite{cui2019toothnet}{2}
+\bibcite{chen2023ctaunet}{3}
 \@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Ablation results for the independent-branch model (5-fold CV).}}{7}{}\protected@file@percent }
 \newlabel{tab:ablation}{{II}{7}{}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Post-hoc geometry measurements on 925 marked projection pairs. Lower metric values indicate closer geometric agreement.}}{7}{}\protected@file@percent }
+\newlabel{tab:geometry}{{III}{7}{}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Ablation Study}{7}{}\protected@file@percent }
+\newlabel{sec:ablation}{{\mbox  {IV-C}}{7}{}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {IV-C}0a}Analysis.}{7}{}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Reliability Analysis}{7}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {V}Conclusion}{7}{}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {VI}References}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {V}Discussion}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusion}{7}{}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{References}{7}{}\protected@file@percent }
-\gdef \@abspage@last{7}
+\bibcite{kim2023dhunet}{4}
+\bibcite{dou2022tsdnet}{5}
+\bibcite{kondo2004range}{6}
+\bibcite{tsegnet2021}{7}
+\bibcite{teeth3dseg2023}{8}
+\bibcite{mind2012}{9}
+\bibcite{voxelmorph2019}{10}
+\bibcite{mrus2026}{11}
+\bibcite{chopra2005similarity}{12}
+\bibcite{hadsell2006drlim}{13}
+\bibcite{alharbi2008arch}{14}
+\bibcite{zhong2013dentalbiometrics}{15}
+\bibcite{zhong2021arch}{16}
+\bibcite{zhang2023transformerarch}{17}
+\bibcite{zhou2024digitalbiometrics}{18}
+\bibcite{tjoa2021xai}{19}
+\bibcite{ghassemi2021falsehope}{20}
+\bibcite{bidra2013cadcam}{21}
+\bibcite{srinivasan2021cadcam}{22}
+\bibcite{digitalworkflow2025}{23}
+\bibcite{denturecase2025}{24}
+\bibcite{singledenture2023}{25}
+\bibcite{ncmi2023}{26}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Qualitative prediction examples after rigid reference alignment: true positive, true negative, false positive, and false negative cases.}}{8}{}\protected@file@percent }
+\newlabel{fig:qualitative_matching}{{5}{8}{}{figure.5}{}}
+\gdef \@abspage@last{8}
